@@ -15,10 +15,13 @@ spec:
   groups:
     - name: securegitops.{{ $ns }}.rules
       rules:
+        # User-facing SLIs exclude probe and scrape endpoints: a pod failing
+        # its readiness probe is a rollout problem (RolloutStuck), not an
+        # error that users see, and must not page as one.
         - alert: SecureGitOpsHighErrorRate
           expr: |
-            sum(rate(http_requests_total{namespace="{{ $ns }}",service="{{ $svc }}",status=~"5.."}[5m]))
-              / clamp_min(sum(rate(http_requests_total{namespace="{{ $ns }}",service="{{ $svc }}"}[5m])), 1e-9) > 0.05
+            sum by (namespace) (rate(http_requests_total{namespace="{{ $ns }}",service="{{ $svc }}",route!~"/health.*|/metrics",status=~"5.."}[5m]))
+              / clamp_min(sum by (namespace) (rate(http_requests_total{namespace="{{ $ns }}",service="{{ $svc }}",route!~"/health.*|/metrics"}[5m])), 1e-9) > 0.05
           for: 5m
           labels: { severity: critical }
           annotations:
@@ -26,13 +29,13 @@ spec:
             runbook_url: https://github.com/ShinobiDevOpsX/secure-gitops-platform/blob/main/docs/troubleshooting.md#high-error-rate
         - alert: SecureGitOpsHighLatencyP95
           expr: |
-            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="{{ $ns }}",service="{{ $svc }}"}[5m]))) > 0.5
+            histogram_quantile(0.95, sum by (namespace, le) (rate(http_request_duration_seconds_bucket{namespace="{{ $ns }}",service="{{ $svc }}",route!~"/health.*|/metrics"}[5m]))) > 0.5
           for: 10m
           labels: { severity: warning }
           annotations:
             summary: "{{ $ns }}: API p95 latency above 500ms"
         - alert: SecureGitOpsDatabaseDown
-          expr: max(app_database_up{namespace="{{ $ns }}",service="{{ $svc }}"}) == 0
+          expr: max by (namespace) (app_database_up{namespace="{{ $ns }}",service="{{ $svc }}"}) == 0
           for: 2m
           labels: { severity: critical }
           annotations:

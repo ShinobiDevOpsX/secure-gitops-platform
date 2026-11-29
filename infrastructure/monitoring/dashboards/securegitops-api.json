@@ -93,7 +93,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "(sum(rate(http_requests_total{namespace=\"$namespace\",status=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{namespace=\"$namespace\"}[5m])), 1e-9)",
+     "expr": "(sum(rate(http_requests_total{namespace=\"$namespace\",route!~\"/health.*|/metrics\",status=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{namespace=\"$namespace\",route!~\"/health.*|/metrics\"}[5m])), 1e-9)",
      "datasource": {
       "type": "prometheus",
       "uid": "prometheus"
