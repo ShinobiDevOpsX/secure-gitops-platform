@@ -70,6 +70,7 @@ def readiness(
         return HealthStatus(status="unavailable", checks={"fault_injection": "readiness"})
     try:
         db.ping()
+        db.ensure_schema()
     except SQLAlchemyError as exc:
         DB_UP.set(0)
         logger.warning("readiness check failed", extra={"error": type(exc).__name__})

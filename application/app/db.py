@@ -48,11 +48,24 @@ class Database:
                 connect_args={"connect_timeout": settings.db_connect_timeout_seconds},
             )
         self.session_factory = sessionmaker(bind=self.engine, expire_on_commit=False)
+        self._schema_ready = False
 
-    def create_schema(self) -> None:
-        # Schema is small and additive; see docs/architecture.md for why
-        # Alembic migrations are listed as a future improvement.
-        Base.metadata.create_all(self.engine)
+    @property
+    def schema_ready(self) -> bool:
+        return self._schema_ready
+
+    def ensure_schema(self) -> None:
+        """Create tables if needed. Idempotent; raises while the DB is unreachable.
+
+        Called at startup and again by the readiness probe, so a pod that
+        started before PostgreSQL was up becomes Ready only once its schema
+        exists (instead of passing readiness and failing every request).
+        Schema is small and additive; Alembic migrations are a listed future
+        improvement (docs/architecture.md).
+        """
+        if not self._schema_ready:
+            Base.metadata.create_all(self.engine)
+            self._schema_ready = True
 
     def ping(self) -> None:
         """Raises if the database is unreachable."""

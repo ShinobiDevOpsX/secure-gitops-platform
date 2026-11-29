@@ -14,6 +14,16 @@ ports:
     nodePort: 30080      # mapped to 127.0.0.1:8080 by infrastructure/kind/cluster.yaml
   websecure:
     nodePort: 30443      # mapped to 127.0.0.1:8443
+providers:
+  kubernetesIngress:
+    # With a NodePort Service there is no load-balancer address to publish.
+    # Report the address the Ingresses are actually reachable on (kind's host
+    # port mapping) so Ingress status is populated and Argo CD can mark the
+    # Ingress Healthy instead of Progressing forever.
+    publishedService:
+      enabled: false
+    ingressEndpoint:
+      ip: 127.0.0.1
 nodeSelector:
   ingress-ready: "true"
 resources:

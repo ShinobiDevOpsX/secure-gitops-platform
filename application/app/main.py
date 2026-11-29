@@ -39,10 +39,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise RuntimeError("fault injection: startup")
         db = Database(settings)
         try:
-            db.create_schema()
+            db.ensure_schema()
         except SQLAlchemyError as exc:
-            # Start anyway: readiness stays false until the DB is reachable,
-            # so Kubernetes withholds traffic instead of crash-looping.
+            # Start anyway: the readiness probe retries schema creation and
+            # stays false until it succeeds, so Kubernetes withholds traffic
+            # instead of crash-looping.
             logger.error("schema initialisation failed", extra={"error": type(exc).__name__})
         app.state.db = db
         app.state.settings = settings

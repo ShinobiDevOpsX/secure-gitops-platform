@@ -31,10 +31,36 @@ local_git_setup() {
       "${api}/user/repos" >/dev/null
   fi
   git -C "${ROOT_DIR}" diff --quiet HEAD 2>/dev/null || warn "uncommitted changes are NOT deployed; commit them first"
+  local remote="http://${GIT_USER}:${pw}@127.0.0.1:${GIT_SERVER_PORT}/${GIT_USER}/secure-gitops-platform.git"
+  local work; work="$(mktemp -d)"
+  # Remember what automation has deployed (digests committed by local CI or
+  # promotion) so a new source push does not silently un-deploy it. On GitHub
+  # those commits live on main and are simply pulled; locally the developer's
+  # clone never sees them.
+  declare -A deployed=()
+  if git clone --quiet --depth 1 "${remote}" "${work}/prev" 2>/dev/null; then
+    for env in dev production; do
+      deployed[${env}]="$(sed -nE 's/^\s*repository: (\S+) # x-gitops:image-repository$/\1/p' "${work}/prev/gitops/${env}/values.yaml") $(
+        sed -nE 's/^\s*digest: "(sha256:[a-f0-9]{64})" # x-gitops:image-digest$/\1/p' "${work}/prev/gitops/${env}/values.yaml")"
+    done
+  fi
   # Equivalent of `git push` to GitHub: a new source revision for CI to build.
-  git -C "${ROOT_DIR}" push --force --quiet \
-    "http://${GIT_USER}:${pw}@127.0.0.1:${GIT_SERVER_PORT}/${GIT_USER}/secure-gitops-platform.git" HEAD:main
+  git -C "${ROOT_DIR}" push --force --quiet "${remote}" HEAD:main
   log "pushed $(git -C "${ROOT_DIR}" rev-parse --short HEAD) to local Git server"
+  git clone --quiet "${remote}" "${work}/next"
+  git -C "${work}/next" config user.name "securegitops-automation"
+  git -C "${work}/next" config user.email "automation@securegitops.local"
+  for env in "${!deployed[@]}"; do
+    read -r repo digest <<<"${deployed[${env}]}"
+    [[ -n "${digest:-}" ]] || continue
+    "${ROOT_DIR}/scripts/update-image.sh" "${work}/next/gitops/${env}/values.yaml" "${repo}" "${digest}" >/dev/null
+  done
+  if ! git -C "${work}/next" diff --quiet; then
+    git -C "${work}/next" commit --quiet -am "chore(gitops): keep currently deployed images"
+    git -C "${work}/next" push --quiet origin main
+    log "kept deployed image digests on top of the new source revision"
+  fi
+  rm -rf "${work}"
 }
 
 case "${MODE}" in

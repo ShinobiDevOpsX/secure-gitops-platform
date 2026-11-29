@@ -72,3 +72,27 @@ def test_openapi_docs_available(client: TestClient) -> None:
     spec = client.get("/openapi.json").json()
     assert "/api/v1/tasks" in spec["paths"]
     assert client.get("/docs").status_code == 200
+
+
+def test_readiness_retries_schema_creation_after_late_database(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Regression: DB not ready at startup must not leave a Ready pod without tables."""
+    from sqlalchemy.exc import OperationalError
+
+    from app.db import Base
+
+    real_create_all = Base.metadata.create_all
+    calls = {"n": 0}
+
+    def flaky_create_all(*args: object, **kwargs: object) -> None:
+        calls["n"] += 1
+        if calls["n"] == 1:  # first attempt (startup): database still booting
+            raise OperationalError("create_all", {}, Exception("connection refused"))
+        real_create_all(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Base.metadata, "create_all", flaky_create_all)
+    with TestClient(create_app(make_settings())) as c:
+        assert c.app.state.db.schema_ready is False  # type: ignore[attr-defined]
+        assert c.get("/health/ready").status_code == 200  # retried and succeeded
+        assert c.post("/api/v1/tasks", json={"title": "works"}).status_code == 201
