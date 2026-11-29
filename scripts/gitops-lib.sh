@@ -27,8 +27,13 @@ gitops_clone() {
 app_field() { kc -n argocd get application "$1" -o "jsonpath=$2" 2>/dev/null; }
 
 # Blocks until the Argo CD Application reports Synced+Healthy at <revision>.
+# Degraded must persist for DEGRADED_GRACE seconds before it counts as a
+# failure: right after a rollout, an HPA has no metrics for new pods for up to
+# a minute and Argo CD briefly reports Degraded; a genuinely broken release
+# stays Degraded far longer (progressDeadlineSeconds).
 wait_app_healthy() { # <app> <revision> [timeout]
   local app="$1" rev="$2" timeout="${3:-300}" deadline=$((SECONDS + ${3:-300}))
+  local grace="${DEGRADED_GRACE:-90}" degraded_since=""
   log "waiting for ${app} to be Synced+Healthy at ${rev:0:7} (timeout ${timeout}s)"
   while ((SECONDS < deadline)); do
     kc -n argocd annotate application "${app}" argocd.argoproj.io/refresh=normal --overwrite >/dev/null 2>&1 || true
@@ -40,7 +45,12 @@ wait_app_healthy() { # <app> <revision> [timeout]
       log "${app}: Synced, Healthy @ ${rev:0:7}"; return 0
     fi
     if [[ "${health}" == Degraded && "${synced_rev}" == "${rev}"* ]]; then
-      warn "${app}: Degraded @ ${rev:0:7}"; return 1
+      degraded_since="${degraded_since:-${SECONDS}}"
+      if ((SECONDS - degraded_since >= grace)); then
+        warn "${app}: Degraded @ ${rev:0:7} for ${grace}s"; return 1
+      fi
+    else
+      degraded_since=""
     fi
     sleep 5
   done
