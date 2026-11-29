@@ -22,7 +22,7 @@ docker buildx build --load ${DOCKER_BUILD_FLAGS:-} \
   -t "${HOST_REF}" "${ROOT_DIR}/application"
 
 log "scan image (Trivy)"
-trivy image --quiet --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL \
+trivy image --quiet --ignorefile "${ROOT_DIR}/.trivyignore.yaml" --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL \
   --exit-code 1 --format table "${HOST_REF}"
 
 log "generate SBOM (Syft, SPDX JSON)"

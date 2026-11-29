@@ -45,9 +45,18 @@ ENV PATH="/opt/venv/bin:${PATH}" \
     APP_VERSION="${VERSION}" \
     APP_GIT_SHA="${GIT_SHA}"
 
-# Remove the system pip as well: nothing installs packages at runtime.
-RUN python -m pip uninstall -y pip \
- && groupadd --system --gid 10001 app \
+# Apply pending Debian security updates (the base image can lag behind
+# published fixes; Trivy blocks the build on fixable HIGH/CRITICAL CVEs),
+# fetch packages over HTTPS, then remove pip: nothing installs at runtime.
+RUN --mount=type=secret,id=ca_bundle,required=false \
+    set -eu; \
+    sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources; \
+    ca=""; if [ -s /run/secrets/ca_bundle ]; then ca="-o Acquire::https::CAInfo=/run/secrets/ca_bundle"; fi; \
+    apt-get $ca update; \
+    DEBIAN_FRONTEND=noninteractive apt-get $ca upgrade -y --no-install-recommends; \
+    apt-get clean; rm -rf /var/lib/apt/lists/*; \
+    python -m pip uninstall -y pip; \
+    groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
 
 COPY --from=builder /opt/venv /opt/venv

@@ -1,0 +1,16 @@
+# Trivy risk acceptances. Each entry MUST have a statement and an expiry:
+# when `expired_at` passes, the finding blocks the pipeline again.
+vulnerabilities:
+  - id: CVE-2026-124851
+    paths: []
+    purls:
+      - pkg:deb/debian/libzstd1@1.5.7%2Bdfsg-1?arch=amd64&distro=debian-13.8
+      - pkg:deb/debian/libzstd1@1.5.7%2Bdfsg-1?arch=arm64&distro=debian-13.8
+    statement: >-
+      libzstd1 1.5.7+dfsg-1 from the python:3.13-slim-trixie base. The fixed
+      build (+deb13u1) is not yet published to trixie, trixie-updates or
+      trixie-security (checked 2026-11-29: apt candidate is still
+      1.5.7+dfsg-1). The image applies all available Debian security updates
+      at build time, so the fix lands automatically once published. The API
+      does not call zstd directly. Re-evaluate at expiry.
+    expired_at: 2027-01-15

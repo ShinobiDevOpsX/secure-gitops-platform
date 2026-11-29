@@ -101,7 +101,7 @@ jobs:
       - name: Trivy image scan (SARIF)
         env:
           REF: ${{ steps.target.outputs.ref }}
-        run: trivy image --quiet --format sarif --output trivy-image.sarif "${REF}"
+        run: trivy image --quiet --ignorefile .trivyignore.yaml --format sarif --output trivy-image.sarif "${REF}"
 
       - name: Upload SARIF
         if: always() && hashFiles('trivy-image.sarif') != ''
@@ -114,7 +114,7 @@ jobs:
         env:
           REF: ${{ steps.target.outputs.ref }}
         run: >-
-          trivy image --quiet --scanners vuln --severity HIGH,CRITICAL
+          trivy image --quiet --ignorefile .trivyignore.yaml --scanners vuln --severity HIGH,CRITICAL
           --ignore-unfixed --exit-code 1 "${REF}"
 
       - name: Generate SBOM (Syft, SPDX + CycloneDX)
@@ -131,7 +131,7 @@ jobs:
         run: |
           cosign sign --yes "${REF}"
           cosign attest --yes --type spdxjson --predicate sbom.spdx.json "${REF}"
-          trivy image --quiet --format cosign-vuln --output vuln.json "${REF}"
+          trivy image --quiet --ignorefile .trivyignore.yaml --format cosign-vuln --output vuln.json "${REF}"
           cosign attest --yes --type vuln --predicate vuln.json "${REF}"
 
       - name: Verify signature (identity-bound)

@@ -127,7 +127,7 @@ gitleaks: ## Secret scan: full git history + uncommitted changes to tracked file
 	gitleaks git --pre-commit --redact --no-banner .
 
 trivy-fs: ## Dependency + secret scan (fails on fixable HIGH/CRITICAL)
-	trivy fs --quiet --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 .
+	trivy fs --quiet --ignorefile .trivyignore.yaml --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 .
 
 pip-audit: ## Python dependency audit against the PyPI advisory database
 	$(APP_VENV)/bin/pip-audit --strict --require-hashes --disable-pip -r application/requirements.txt
@@ -138,7 +138,7 @@ checkov: render ## IaC scan: Dockerfile, rendered Kubernetes, GitHub Actions
 	checkov --config-file .checkov.yaml -d . --framework github_actions $(CHECKOV_ARGS)
 
 scan-image: build ## Trivy scan of the locally built image (fails on fixable HIGH/CRITICAL)
-	trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $(IMAGE)
+	trivy image --quiet --ignorefile .trivyignore.yaml --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $(IMAGE)
 
 sbom: build ## SBOM of the local image (SPDX JSON in .local/)
 	mkdir -p .local && syft scan docker:$(IMAGE) -q -o spdx-json=.local/sbom.spdx.json

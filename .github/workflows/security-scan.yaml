@@ -50,7 +50,7 @@ jobs:
           tools: trivy
       - name: Trivy filesystem scan (SARIF for code scanning)
         run: >-
-          trivy fs --quiet --scanners vuln,secret --format sarif --output trivy-fs.sarif .
+          trivy fs --quiet --ignorefile .trivyignore.yaml --scanners vuln,secret --format sarif --output trivy-fs.sarif .
       - name: Upload SARIF
         if: always()
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
@@ -59,7 +59,7 @@ jobs:
           category: trivy-fs
       - name: Trivy gate (fixable HIGH/CRITICAL fails the build)
         run: >-
-          trivy fs --quiet --scanners vuln,secret --severity HIGH,CRITICAL
+          trivy fs --quiet --ignorefile .trivyignore.yaml --scanners vuln,secret --severity HIGH,CRITICAL
           --ignore-unfixed --exit-code 1 .
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
