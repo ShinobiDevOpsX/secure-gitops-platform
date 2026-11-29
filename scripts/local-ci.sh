@@ -34,17 +34,25 @@ DIGEST="$(docker buildx imagetools inspect "${HOST_REF}" --format '{{json .Manif
 [[ "${DIGEST}" =~ ^sha256: ]] || die "could not resolve pushed digest"
 
 log "sign ${DIGEST} (Cosign, local key pair)"
+# Locally there is no OIDC identity, so a key pair generated on first run
+# (git-ignored) stands in for CI's keyless signing. The offline signing config
+# has no transparency-log or timestamp services: nothing leaves the machine.
 if [[ ! -f "${STATE_DIR}/cosign.key" ]]; then
   COSIGN_PASSWORD="" cosign generate-key-pair --output-key-prefix "${STATE_DIR}/cosign" >/dev/null
 fi
-COSIGN_PASSWORD="" cosign sign --yes --key "${STATE_DIR}/cosign.key" --tlog-upload=false \
-  --allow-http-registry "localhost:${REGISTRY_PORT}/securegitops-api@${DIGEST}" >/dev/null 2>&1
-COSIGN_PASSWORD="" cosign verify --key "${STATE_DIR}/cosign.pub" --insecure-ignore-tlog \
-  --allow-http-registry "localhost:${REGISTRY_PORT}/securegitops-api@${DIGEST}" >/dev/null 2>&1 \
-  || die "signature verification failed"
-cosign attest --yes --key "${STATE_DIR}/cosign.key" --tlog-upload=false --allow-http-registry \
-  --type spdxjson --predicate "${ART}/sbom-${SHA}.spdx.json" \
-  "localhost:${REGISTRY_PORT}/securegitops-api@${DIGEST}" >/dev/null 2>&1 || warn "SBOM attestation skipped"
+[[ -f "${STATE_DIR}/signing-config.offline.json" ]] ||
+  cosign signing-config create --out "${STATE_DIR}/signing-config.offline.json" >/dev/null
+SIGNED_REF="localhost:${REGISTRY_PORT}/securegitops-api@${DIGEST}"
+COSIGN=(--key "${STATE_DIR}/cosign.key" --signing-config "${STATE_DIR}/signing-config.offline.json" --allow-http-registry)
+COSIGN_PASSWORD="" cosign sign --yes "${COSIGN[@]}" "${SIGNED_REF}" >/dev/null 2>"${ART}/cosign-sign.log" ||
+  { cat "${ART}/cosign-sign.log" >&2; die "signing failed"; }
+COSIGN_PASSWORD="" cosign attest --yes "${COSIGN[@]}" --type spdxjson \
+  --predicate "${ART}/sbom-${SHA}.spdx.json" "${SIGNED_REF}" >/dev/null 2>"${ART}/cosign-attest.log" ||
+  { cat "${ART}/cosign-attest.log" >&2; die "SBOM attestation failed"; }
+cosign verify --key "${STATE_DIR}/cosign.pub" --insecure-ignore-tlog --allow-http-registry \
+  "${SIGNED_REF}" >/dev/null 2>&1 || die "signature verification failed"
+cosign verify-attestation --key "${STATE_DIR}/cosign.pub" --insecure-ignore-tlog --allow-http-registry \
+  --type spdxjson "${SIGNED_REF}" >/dev/null 2>&1 || die "SBOM attestation verification failed"
 
 log "GitOps update: gitops/dev/values.yaml"
 repo="$(gitops_clone)"; trap 'rm -rf "${repo}"' EXIT
