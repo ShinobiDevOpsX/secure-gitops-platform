@@ -1,0 +1,56 @@
+### T0 baseline 17:56:37
+Healthy 
+kind-registry:5000/securegitops-api@sha256:e93aac94362a4641d85a9ef7a3a86725c24a1b86bfdd81f32874c4e845c9a2ef
+### T1 ship broken release 17:56:37
+[1;32m==>[0m pushed broken release a168476 to dev; watch: make status
+17:56:44 argocd: Synced/Healthy rev=
+17:56:49 argocd: Synced/Progressing rev=
+17:58:49 argocd: Synced/Degraded rev=
+### T2 detection 17:58:49
+NAME                            READY   STATUS    RESTARTS   AGE
+securegitops-7595955777-zk97j   0/1     Running   0          2m3s
+securegitops-75dcdc5558-lfqw7   1/1     Running   0          10m
+securegitops-75dcdc5558-mqxxw   1/1     Running   0          10m
+securegitops-postgresql-0       1/1     Running   0          17m
+Available=True MinimumReplicasAvailable: Deployment has minimum availability.
+Progressing=False ProgressDeadlineExceeded: ReplicaSet "securegitops-7595955777" has timed out progressing.
+### T3 guard test: rollback of HEALTHY production 17:58:55
+[1;32m==>[0m securegitops-production health: Healthy
+[1;31m[error][0m securegitops-production is Healthy; refusing to roll back a healthy release (use --force to override)
+exit=1
+### T4 alerting 18:00:20
+SecureGitOpsHighErrorRate null pending since 2026-11-29T18:00:17.569221449Z
+SecureGitOpsRolloutStuck securegitops-dev firing since 2026-11-29T17:59:17.569221449Z
+### T5 rollback dev 18:00:36
+[1;32m==>[0m securegitops-dev health: Degraded
+[1;32m==>[0m reverting a168476 release(dev): enable experimental config (fault injection: readiness)
+[1;32m==>[0m waiting for securegitops-dev to be Synced+Healthy at 6df1fd8 (timeout 300s)
+[1;32m==>[0m securegitops-dev: Synced, Healthy @ 6df1fd8
+exit=0
+### T6 recovered 18:00:43
+NAME                            READY   STATUS    RESTARTS   AGE
+securegitops-75dcdc5558-lfqw7   1/1     Running   0          12m
+securegitops-75dcdc5558-mqxxw   1/1     Running   0          12m
+securegitops-postgresql-0       1/1     Running   0          19m
+kind-registry:5000/securegitops-api@sha256:e93aac94362a4641d85a9ef7a3a86725c24a1b86bfdd81f32874c4e845c9a2ef
+APP_FAULT_INJECTION=none
+### Availability during the whole test (probe every 0.5s on dev API)
+total=495 ok_200=495 non_200=0 window=17:56:37-18:00:54
+### GitOps history (local Git server, newest first)
+6df1fd8 securegitops-automation: rollback(dev): revert a168476198c2
+a168476 securegitops-automation: release(dev): enable experimental config (fault injection: readiness)
+92bdba7 securegitops-automation: chore(gitops): keep currently deployed images
+f580598 ShinobiDevOpsX: feat(rollback): fault-injection release script; tidy log panel
+266f9d5 ShinobiDevOpsX: feat(platform): metrics-server add-on for HPA resource metrics
+59b4531 ShinobiDevOpsX: fix(app): readiness retries schema creation; keep deployed digests on local source push
+### Startup-crash scenario 18:01:22
+[1;32m==>[0m pushed broken release 405d33b to dev; watch: make status
+Degraded after 124s 18:03:27
+securegitops-75dcdc5558-lfqw7 1/1 Running 0
+securegitops-75dcdc5558-mqxxw 1/1 Running 0
+securegitops-856cc79fd5-jdfmw 0/1 CrashLoopBackOff 4
+securegitops-postgresql-0 1/1 Running 0
+[1;32m==>[0m securegitops-dev health: Degraded
+[1;32m==>[0m reverting 405d33b release(dev): enable experimental config (fault injection: startup)
+[1;32m==>[0m waiting for securegitops-dev to be Synced+Healthy at 86a6fda (timeout 300s)
+[1;32m==>[0m securegitops-dev: Synced, Healthy @ 86a6fda

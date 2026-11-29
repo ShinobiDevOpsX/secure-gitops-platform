@@ -127,7 +127,10 @@ gitleaks: ## Secret scan: full git history + uncommitted changes to tracked file
 	gitleaks git --pre-commit --redact --no-banner .
 
 trivy-fs: ## Dependency + secret scan (fails on fixable HIGH/CRITICAL)
-	trivy fs --quiet --ignorefile .trivyignore.yaml --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 .
+	@# Skips git-ignored local state (generated keys, toolchain, venvs) that
+	@# never exists in CI; committed content is what is scanned, and secrets in
+	@# Git history are covered by `make gitleaks`.
+	trivy fs --skip-dirs .local --skip-dirs .tools --skip-dirs application/.venv --quiet --ignorefile .trivyignore.yaml --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 .
 
 pip-audit: ## Python dependency audit against the PyPI advisory database
 	$(APP_VENV)/bin/pip-audit --strict --require-hashes --disable-pip -r application/requirements.txt
