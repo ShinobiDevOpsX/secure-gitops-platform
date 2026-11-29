@@ -2,7 +2,8 @@
 # Installs the platform add-ons with Helm, each pinned in scripts/versions.env
 # and configured from infrastructure/<component>/values.yaml.
 #
-#   addons-up.sh [traefik] [monitoring] [kyverno] [argocd]   (default: all)
+#   addons-up.sh [traefik] [metrics_server] [monitoring] [kyverno] [argocd]
+#   (default: all, in that order)
 #
 # Each component is independent, so e.g. `make monitoring` installs only the
 # observability stack. AIRGAP=1 preloads images first (see preload-images.sh).
@@ -46,6 +47,14 @@ install_traefik() {
   release traefik traefik/traefik "${TRAEFIK_CHART_VERSION}" traefik "${INFRA}/traefik/values.yaml"
 }
 
+install_metrics_server() {
+  # Chart published as a GitHub release asset (same artifact as the Helm repo).
+  local v="${METRICS_SERVER_CHART_VERSION}"
+  release metrics-server \
+    "https://github.com/kubernetes-sigs/metrics-server/releases/download/metrics-server-helm-chart-${v}/metrics-server-${v}.tgz" \
+    "${v}" kube-system "${INFRA}/metrics-server/values.yaml"
+}
+
 install_monitoring() {
   kc create namespace monitoring --dry-run=client -o yaml | kc apply -f - >/dev/null
   kc -n monitoring get secret grafana-admin >/dev/null 2>&1 || "${ROOT_DIR}/scripts/create-secrets.sh"
@@ -75,7 +84,7 @@ install_argocd() {
 
 add_repos
 components=("$@")
-((${#components[@]})) || components=(traefik monitoring kyverno argocd)
+((${#components[@]})) || components=(traefik metrics_server monitoring kyverno argocd)
 for c in "${components[@]}"; do
   declare -F "install_${c}" >/dev/null || die "unknown component: ${c}"
   "install_${c}"

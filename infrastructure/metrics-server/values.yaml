@@ -1,0 +1,10 @@
+# metrics-server: resource metrics API (CPU/memory) required by the
+# HorizontalPodAutoscaler. Without it the HPA reports FailedGetResourceMetric
+# and Argo CD correctly marks the application Degraded.
+args:
+  # kind's kubelets serve self-signed certificates. Remove this flag on
+  # clusters whose kubelet serving certificates are signed by the cluster CA.
+  - --kubelet-insecure-tls
+resources:
+  requests: { cpu: 25m, memory: 48Mi }
+  limits: { cpu: 200m, memory: 128Mi }
