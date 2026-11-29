@@ -1,0 +1,26 @@
+# Kyverno policy engine (chart kyverno/kyverno). Single replicas for local use;
+# raise admissionController.replicas to 3 in production for HA (the webhook
+# fails closed for enforced namespaces).
+global:
+  image:
+    # reg.kyverno.io fronts the same images published on GHCR; pulling from
+    # GHCR directly keeps the cluster's registry allow-list short.
+    registry: ghcr.io
+admissionController:
+  replicas: 1
+  container:
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { memory: 384Mi }
+backgroundController:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+cleanupController:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 128Mi }
+reportsController:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }

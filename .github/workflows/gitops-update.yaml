@@ -1,0 +1,77 @@
+# Stage 5: GitOps update. Writes the new digest into gitops/<env>/values.yaml
+# and commits it; Argo CD notices the commit and reconciles the cluster.
+# CI never talks to the cluster: it has no kubeconfig and no cluster
+# credentials (pull-based delivery).
+name: GitOps update
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      image:
+        type: string
+        required: true
+      digest:
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  # Serialise writers so two pipelines never race on the same values file.
+  group: gitops-update-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Commit digest to gitops/${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Guard - only dev is updated automatically
+        if: inputs.environment != 'dev'
+        run: |
+          echo "::error::Automatic updates are limited to dev; production changes go through promote.yaml"
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - uses: ./.github/actions/setup-tools
+        with:
+          tools: cosign
+
+      - name: Verify the image signature before deploying it
+        env:
+          REF: ${{ inputs.image }}@${{ inputs.digest }}
+        run: |
+          cosign verify "${REF}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/container-build.yaml@refs/heads/main" \
+            > /dev/null
+
+      - name: Update values and push
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          IMAGE: ${{ inputs.image }}
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          file="gitops/${ENVIRONMENT}/values.yaml"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch --quiet origin main && git reset --quiet --hard origin/main
+            ./scripts/update-image.sh "${file}" "${IMAGE}" "${DIGEST}"
+            if git diff --quiet; then echo "already deployed"; exit 0; fi
+            git commit --quiet -am "deploy(${ENVIRONMENT}): ${IMAGE##*/}@${DIGEST:7:12}" \
+              -m "Source: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}" \
+              -m "Pipeline: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            git push --quiet origin HEAD:main && exit 0
+            echo "push rejected (attempt ${attempt}), retrying on top of latest main"
+            sleep $((attempt * 5))
+          done
+          echo "::error::could not push GitOps update after 3 attempts"; exit 1

@@ -1,0 +1,29 @@
+name: Setup platform toolchain
+description: >-
+  Installs the pinned, checksum-verified CLI tools from scripts/versions.env
+  (the same toolchain developers use locally via `make setup`). Third-party
+  scanner actions are deliberately avoided: the binaries are fetched from the
+  projects' own releases and verified against their published SHA-256 sums.
+inputs:
+  tools:
+    description: Space-separated tool names (default installs all).
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Cache toolchain
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .tools/bin
+        key: >-
+          tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.tools }}-${{
+          hashFiles('scripts/versions.env', 'scripts/install-tools.sh') }}
+    - name: Install tools
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+      run: |
+        # shellcheck disable=SC2086
+        ./scripts/install-tools.sh ${TOOLS}
+        echo "${GITHUB_WORKSPACE}/.tools/bin" >> "${GITHUB_PATH}"

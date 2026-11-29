@@ -1,0 +1,16 @@
+apiVersion: v2
+name: securegitops
+description: SecureGitOps reference API with optional in-cluster PostgreSQL, hardened by default.
+type: application
+# Chart version follows SemVer and is bumped when templates change.
+# appVersion is informational: deployments pin the image by digest in values.
+version: 1.0.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.29.0-0"
+home: https://github.com/ShinobiDevOpsX/secure-gitops-platform
+sources:
+  - https://github.com/ShinobiDevOpsX/secure-gitops-platform
+maintainers:
+  - name: ShinobiDevOpsX
+    url: https://github.com/ShinobiDevOpsX
+keywords: [gitops, devsecops, fastapi, kyverno, argocd]

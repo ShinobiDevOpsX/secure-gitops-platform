@@ -1,0 +1,43 @@
+# Production environment.
+#
+# Changes ONLY through the promotion workflow (.github/workflows/promote.yaml
+# or `make promote` locally), which copies an image digest that is already
+# running healthy in dev AND carries a valid Cosign signature, then opens a
+# pull request for human review. Nothing writes here automatically on push.
+image:
+  repository: ghcr.io/shinobidevopsx/secure-gitops-platform # x-gitops:image-repository
+  digest: "" # x-gitops:image-digest
+
+app:
+  environment: production
+  logLevel: INFO
+  faultInjection: none
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { cpu: "1", memory: 384Mi }
+
+# Production should use a managed database (set database.host and disable
+# the in-chart instance). The local cluster keeps the bundled PostgreSQL.
+postgresql:
+  enabled: true
+  storage:
+    size: 2Gi
+
+ingress:
+  enabled: true
+  hosts:
+    - host: api.localtest.me
+      paths:
+        - path: /
+          pathType: Prefix
+
+serviceMonitor:
+  enabled: true
+prometheusRule:
+  enabled: true

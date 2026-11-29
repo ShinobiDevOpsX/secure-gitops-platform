@@ -1,0 +1,47 @@
+# Policy: restrict-image-registries
+# Images may only be pulled from approved registries. The allow-list is the allowedRegistries
+# variable, which environment overlays can patch.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-image-registries
+  annotations:
+    policies.kyverno.io/title: Restrict Image Registries
+    policies.kyverno.io/category: Supply Chain
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Images may only be pulled from approved registries. The allow-list is the allowedRegistries
+      variable, which environment overlays can patch.
+spec:
+  validationActions: [Deny]
+  # Only namespaces that opt in are enforced, so platform components
+  # (kube-system, monitoring, ...) are governed separately.
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        securegitops.io/policy: enforced
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  # Generate equivalent rules for controllers so a bad Deployment is rejected
+  # at `kubectl apply` / Argo CD sync time instead of failing silently later
+  # when the ReplicaSet tries to create Pods.
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs, replicasets]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+    # Approved image prefixes. Overlays patch this single expression.
+    - name: allowedRegistries
+      expression: "['ghcr.io/shinobidevopsx/', 'docker.io/library/postgres:']"
+  validations:
+    - expression: >-
+        variables.allContainers.all(c, variables.allowedRegistries.exists(r, c.image.startsWith(r)))
+      messageExpression: >-
+        'Image registry not allowed. Allowed prefixes: ' + variables.allowedRegistries.join(', ')

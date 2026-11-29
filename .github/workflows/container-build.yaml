@@ -1,0 +1,159 @@
+# Stages 3 and 4: container build and supply-chain security.
+#
+# The image is identified by its sha256 digest from here on. Tags are labels
+# for humans; deployments, signatures and attestations all bind to the digest.
+name: Container build
+
+on:
+  workflow_call:
+    inputs:
+      push:
+        description: Push, sign and attest the image (main branch only).
+        type: boolean
+        default: false
+    outputs:
+      image:
+        description: Image repository (without tag or digest).
+        value: ${{ jobs.build.outputs.image }}
+      digest:
+        description: Immutable sha256 digest of the pushed image.
+        value: ${{ jobs.build.outputs.digest }}
+
+permissions: {}
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build:
+    name: Build, scan, SBOM, sign
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write        # push to GHCR
+      id-token: write        # keyless Cosign signing via GitHub OIDC (no stored keys)
+      security-events: write # upload Trivy SARIF
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compute image name and immutable tags
+        id: meta
+        run: |
+          image="${REGISTRY}/${GITHUB_REPOSITORY,,}"
+          short_sha="${GITHUB_SHA::12}"
+          {
+            echo "image=${image}"
+            echo "short_sha=${short_sha}"
+            echo "tags=${image}:sha-${short_sha}"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "${GITHUB_OUTPUT}"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        if: inputs.push
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build (and push on main)
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: application
+          push: ${{ inputs.push }}
+          load: ${{ !inputs.push }}
+          tags: ${{ inputs.push && steps.meta.outputs.tags || 'securegitops-api:ci' }}
+          build-args: |
+            VERSION=sha-${{ steps.meta.outputs.short_sha }}
+            GIT_SHA=${{ steps.meta.outputs.short_sha }}
+            BUILD_DATE=${{ steps.meta.outputs.created }}
+          # BuildKit SLSA provenance + SBOM attached to the image index.
+          provenance: ${{ inputs.push && 'mode=max' || 'false' }}
+          sbom: ${{ inputs.push }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: ./.github/actions/setup-tools
+        with:
+          tools: trivy syft cosign
+
+      - name: Resolve scan target
+        id: target
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          PUSHED: ${{ inputs.push }}
+        run: |
+          if [[ "${PUSHED}" == "true" ]]; then
+            echo "ref=${IMAGE}@${DIGEST}" >> "${GITHUB_OUTPUT}"
+          else
+            echo "ref=securegitops-api:ci" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Trivy image scan (SARIF)
+        env:
+          REF: ${{ steps.target.outputs.ref }}
+        run: trivy image --quiet --format sarif --output trivy-image.sarif "${REF}"
+
+      - name: Upload SARIF
+        if: always() && hashFiles('trivy-image.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
+
+      - name: Trivy gate (fixable HIGH/CRITICAL fails the build)
+        env:
+          REF: ${{ steps.target.outputs.ref }}
+        run: >-
+          trivy image --quiet --scanners vuln --severity HIGH,CRITICAL
+          --ignore-unfixed --exit-code 1 "${REF}"
+
+      - name: Generate SBOM (Syft, SPDX + CycloneDX)
+        env:
+          REF: ${{ steps.target.outputs.ref }}
+        run: |
+          src="registry:${REF}"; [[ "${REF}" == *@sha256:* ]] || src="docker:${REF}"
+          syft scan "${src}" -q -o spdx-json=sbom.spdx.json -o cyclonedx-json=sbom.cdx.json
+
+      - name: Sign image and attach attestations (keyless)
+        if: inputs.push
+        env:
+          REF: ${{ steps.target.outputs.ref }}
+        run: |
+          cosign sign --yes "${REF}"
+          cosign attest --yes --type spdxjson --predicate sbom.spdx.json "${REF}"
+          trivy image --quiet --format cosign-vuln --output vuln.json "${REF}"
+          cosign attest --yes --type vuln --predicate vuln.json "${REF}"
+
+      - name: Verify signature (identity-bound)
+        if: inputs.push
+        env:
+          REF: ${{ steps.target.outputs.ref }}
+        run: |
+          cosign verify "${REF}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/container-build.yaml@refs/heads/main" \
+            > /dev/null
+          echo "signature verified for ${REF}" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Publish supply-chain artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: supply-chain-${{ steps.meta.outputs.short_sha }}
+          path: |
+            sbom.spdx.json
+            sbom.cdx.json
+            trivy-image.sarif
+            vuln.json
+          if-no-files-found: ignore
+          retention-days: 90

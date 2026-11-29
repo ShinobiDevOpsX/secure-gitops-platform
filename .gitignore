@@ -1,0 +1,30 @@
+# Local state: tools, venvs, credentials, rendered output, artifacts
+.tools/
+.local/
+.venv/
+**/.venv/
+.env
+*.key
+*.pem
+cosign.*
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+junit.xml
+htmlcov/
+
+# Scanner outputs
+*.sarif
+sbom*.json
+vuln.json
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

@@ -1,0 +1,77 @@
+# Controlled promotion: dev -> production, by pull request.
+#
+# Production is never updated by the build pipeline. A person starts this
+# workflow; it re-verifies the supply-chain evidence for the digest that dev
+# runs and opens a PR. Merging the PR (review + branch protection) is the
+# approval; Argo CD then syncs production from Git.
+name: Promote to production
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: Change summary for the pull request
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write        # push the promotion branch
+      pull-requests: write   # open the PR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - uses: ./.github/actions/setup-tools
+        with:
+          tools: cosign
+
+      - name: Read the digest running in dev
+        id: dev
+        run: |
+          f=gitops/dev/values.yaml
+          repo=$(sed -nE 's/^\s*repository: (\S+) # x-gitops:image-repository$/\1/p' "$f")
+          digest=$(sed -nE 's/^\s*digest: "(sha256:[a-f0-9]{64})" # x-gitops:image-digest$/\1/p' "$f")
+          [[ -n "${digest}" ]] || { echo "::error::dev has no deployed digest"; exit 1; }
+          echo "repo=${repo}" >> "${GITHUB_OUTPUT}"
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+
+      - name: Verify signature and attestations
+        env:
+          REF: ${{ steps.dev.outputs.repo }}@${{ steps.dev.outputs.digest }}
+        run: |
+          id="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/container-build.yaml@refs/heads/main"
+          iss=https://token.actions.githubusercontent.com
+          cosign verify "${REF}" --certificate-identity "$id" --certificate-oidc-issuer "$iss" > /dev/null
+          cosign verify-attestation "${REF}" --type spdxjson --certificate-identity "$id" --certificate-oidc-issuer "$iss" > /dev/null
+          cosign verify-attestation "${REF}" --type vuln --certificate-identity "$id" --certificate-oidc-issuer "$iss" > /dev/null
+          echo "Signature, SBOM and vulnerability attestations verified" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Open promotion pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ steps.dev.outputs.repo }}
+          DIGEST: ${{ steps.dev.outputs.digest }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          branch="promote/${DIGEST:7:12}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${branch}"
+          ./scripts/update-image.sh gitops/production/values.yaml "${REPO}" "${DIGEST}"
+          if git diff --quiet; then echo "production already runs ${DIGEST}"; exit 0; fi
+          git commit -qam "promote(production): ${REPO##*/}@${DIGEST:7:12}"
+          git push -q origin "${branch}"
+          gh pr create --base main --head "${branch}" \
+            --title "Promote ${DIGEST:7:12} to production" \
+            --body "$(printf '%s\n' \
+              "## Promotion" "" "${REASON}" "" \
+              "- Image: \`${REPO}@${DIGEST}\`" \
+              "- Cosign signature: verified (identity: container-build.yaml@refs/heads/main)" \
+              "- SBOM + vulnerability attestations: verified" "" \
+              "**Before merging**, confirm in Argo CD that \`securegitops-dev\` is *Synced* and *Healthy* at this digest." )"

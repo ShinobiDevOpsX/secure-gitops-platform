@@ -1,0 +1,11 @@
+# Checkov configuration. Every skipped check carries its justification here
+# or inline (checkov.io/skipN annotations on the specific resource), so an
+# exception is visible in code review and never hidden in a CLI flag.
+skip-download: true    # use the bundled policy set; no calls to the SaaS API
+skip-check:
+  # CKV_GHA_7 forbids workflow_dispatch inputs because they can influence a
+  # *build*. Only promote.yaml and rollback.yaml take inputs; neither builds
+  # an artifact (they move an existing, signed digest between environments
+  # and the input is recorded in the commit message), and the build workflow
+  # (container-build.yaml) has no dispatch inputs.
+  - CKV_GHA_7

@@ -1,0 +1,49 @@
+# Policy: disallow-privileged-containers
+# Privileged containers and host namespaces give a container root-equivalent access to the node.
+# Both are forbidden.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-privileged-containers
+  annotations:
+    policies.kyverno.io/title: Disallow Privileged Containers and Host Namespaces
+    policies.kyverno.io/category: Pod Security Baseline
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Privileged containers and host namespaces give a container root-equivalent access to the node.
+      Both are forbidden.
+spec:
+  validationActions: [Deny]
+  # Only namespaces that opt in are enforced, so platform components
+  # (kube-system, monitoring, ...) are governed separately.
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        securegitops.io/policy: enforced
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  # Generate equivalent rules for controllers so a bad Deployment is rejected
+  # at `kubectl apply` / Argo CD sync time instead of failing silently later
+  # when the ReplicaSet tries to create Pods.
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs, replicasets]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+  validations:
+    - expression: >-
+        variables.allContainers.all(c,
+          !has(c.securityContext) || !has(c.securityContext.privileged) || c.securityContext.privileged == false)
+      message: "Privileged containers are not allowed (securityContext.privileged must be unset or false)."
+    - expression: >-
+        !(has(object.spec.hostNetwork) && object.spec.hostNetwork) &&
+        !(has(object.spec.hostPID) && object.spec.hostPID) &&
+        !(has(object.spec.hostIPC) && object.spec.hostIPC)
+      message: "hostNetwork, hostPID and hostIPC are not allowed."

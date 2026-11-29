@@ -1,0 +1,10 @@
+# Development / CI tooling, constrained to the runtime lock so tests run
+# against exactly the versions that ship. Compiled by: make lock
+-c requirements.txt
+-r requirements.in
+pytest==9.2.0
+pytest-cov==7.1.0
+httpx2==2.16.2
+ruff==0.17.6
+mypy==2.4.1
+pip-audit==2.10.1

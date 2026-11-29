@@ -1,0 +1,113 @@
+# Orchestrates the pipeline. Stages run in this order, and each one gates
+# the next:
+#   1. source validation   (lint, types, unit tests, config validation)
+#   2. security validation (secrets, dependencies, IaC)      -> security-scan.yaml
+#   3. container build     (immutable tag, GHCR push)        -> container-build.yaml
+#   4. supply chain        (image scan, SBOM, Cosign sign)   -> container-build.yaml
+#   5. GitOps update       (digest -> gitops/dev)            -> gitops-update.yaml
+# Pull requests run stages 1-4 without pushing, signing or deploying.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    # The digest commit written by stage 5 must not re-trigger the pipeline.
+    paths-ignore: ["gitops/**", "docs/**", "screenshots/**", "**/*.md"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Lint & unit tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: application
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: application/requirements-dev.txt
+      - name: Install dependencies (hash-verified)
+        run: pip install --require-hashes -r requirements-dev.txt
+      - name: Ruff lint
+        run: ruff check --output-format=github .
+      - name: Ruff format
+        run: ruff format --check .
+      - name: Mypy (strict)
+        run: mypy app
+      - name: Pytest
+        run: pytest --junitxml=junit.xml --cov-report=xml
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: |
+            application/junit.xml
+            application/coverage.xml
+          retention-days: 14
+
+  validate:
+    name: Validate platform config
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-tools
+        with:
+          tools: helm kubectl kubeconform kyverno actionlint shellcheck
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install yamllint (hash-verified)
+        run: pip install --require-hashes -r .github/tools-requirements.txt
+      - name: Helm lint, kubeconform, Kyverno tests, actionlint, shellcheck, yamllint
+        run: make validate
+
+  security:
+    name: Security scans
+    uses: ./.github/workflows/security-scan.yaml
+    permissions:
+      contents: read
+      security-events: write
+
+  build:
+    name: Build, scan, sign
+    needs: [test, validate, security]
+    uses: ./.github/workflows/container-build.yaml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      security-events: write
+    with:
+      push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+
+  deploy-dev:
+    name: GitOps update (dev)
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/gitops-update.yaml
+    permissions:
+      contents: write
+    with:
+      environment: dev
+      image: ${{ needs.build.outputs.image }}
+      digest: ${{ needs.build.outputs.digest }}

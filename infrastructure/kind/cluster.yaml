@@ -1,0 +1,21 @@
+# Local single-node cluster for the SecureGitOps Platform.
+# Traefik is exposed through NodePorts mapped to the host:
+#   http://<name>.localtest.me:8080   (*.localtest.me resolves to 127.0.0.1)
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: securegitops
+nodes:
+  - role: control-plane
+    labels:
+      ingress-ready: "true"
+    extraPortMappings:
+      - containerPort: 30080   # Traefik "web" NodePort
+        hostPort: 8080
+        listenAddress: 127.0.0.1
+        protocol: TCP
+      - containerPort: 30443   # Traefik "websecure" NodePort
+        hostPort: 8443
+        listenAddress: 127.0.0.1
+        protocol: TCP
+# containerd already reads /etc/containerd/certs.d/<host>/hosts.toml in current
+# kind node images; scripts/cluster-up.sh writes the entry for the local registry.

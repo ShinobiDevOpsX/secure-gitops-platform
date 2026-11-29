@@ -1,0 +1,58 @@
+# Argo CD (chart argo/argo-cd). Local-cluster profile: single replicas, TLS
+# terminated at the ingress, Dex disabled (local admin only).
+global:
+  domain: argocd.localtest.me
+configs:
+  params:
+    server.insecure: true            # TLS terminates at Traefik
+  cm:
+    # Poll Git every 60s (webhooks replace polling in hosted setups).
+    timeout.reconciliation: 60s
+    admin.enabled: true
+    # Treat a Deployment that exceeded progressDeadlineSeconds as Degraded
+    # (built-in), and surface Kyverno policy objects with a health status.
+    resource.customizations.health.policies.kyverno.io_ValidatingPolicy: |
+      hs = {}
+      hs.status = "Healthy"
+      hs.message = "policy loaded"
+      if obj.status ~= nil and obj.status.conditionStatus ~= nil and obj.status.conditionStatus.ready == false then
+        hs.status = "Degraded"
+        hs.message = "policy not ready"
+      end
+      return hs
+  rbac:
+    policy.default: role:readonly
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 1
+server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  metrics:
+    enabled: true
+controller:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 1Gi }
+  metrics:
+    enabled: true
+repoServer:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: "1", memory: 512Mi }
+  metrics:
+    enabled: true
+redis:
+  # Same official image, served from Docker Hub instead of ECR Public.
+  image:
+    repository: docker.io/library/redis
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 128Mi }

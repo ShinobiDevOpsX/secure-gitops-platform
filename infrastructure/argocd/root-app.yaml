@@ -1,0 +1,21 @@
+# Bootstrap entry point (app-of-apps). Apply once:
+#   kubectl apply -n argocd -f infrastructure/argocd/root-app.yaml
+# Everything else is then reconciled from Git.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ShinobiDevOpsX/secure-gitops-platform.git
+    targetRevision: main
+    path: infrastructure/argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

@@ -1,0 +1,13 @@
+SecureGitOps API deployed to namespace {{ .Release.Namespace }}.
+
+Image: {{ include "securegitops.imageRef" .Values.image }}
+
+{{- if .Values.ingress.enabled }}
+URL:   http://{{ (index .Values.ingress.hosts 0).host }}{{ "" }}  (local kind: append :8080)
+{{- else }}
+Port-forward:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "securegitops.fullname" . }} 8000:{{ .Values.service.port }}
+  open http://localhost:8000/docs
+{{- end }}
+
+Verify:  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

@@ -1,0 +1,1137 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: securegitops-baseline
+policies:
+- ../policies/disallow-latest-tag.yaml
+- ../policies/disallow-privileged-containers.yaml
+- ../policies/require-image-digest.yaml
+- ../policies/require-requests-limits.yaml
+- ../policies/require-run-as-non-root.yaml
+- ../policies/require-security-context.yaml
+- ../policies/restrict-capabilities.yaml
+- ../policies/restrict-image-registries.yaml
+resources:
+- resources.yaml
+variables: values.yaml
+results:
+- policy: disallow-latest-tag
+  resources:
+  - good
+  kind: Pod
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - good
+  kind: Pod
+  result: pass
+- policy: require-image-digest
+  resources:
+  - good
+  kind: Pod
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - good
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - good
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - good
+  kind: Pod
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - good
+  kind: Pod
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - good
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - good-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - good-deploy
+  kind: Deployment
+  result: pass
+- policy: require-image-digest
+  resources:
+  - good-deploy
+  kind: Deployment
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - good-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - good-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - good-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - good-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - good-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-privileged
+  kind: Pod
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-privileged
+  kind: Pod
+  result: fail
+- policy: require-image-digest
+  resources:
+  - bad-privileged
+  kind: Pod
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-privileged
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-privileged
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-privileged
+  kind: Pod
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-privileged
+  kind: Pod
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-privileged
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-privileged-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-privileged-deploy
+  kind: Deployment
+  result: fail
+- policy: require-image-digest
+  resources:
+  - bad-privileged-deploy
+  kind: Deployment
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-privileged-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-privileged-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-privileged-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-privileged-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-privileged-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-host-network
+  kind: Pod
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-host-network
+  kind: Pod
+  result: fail
+- policy: require-image-digest
+  resources:
+  - bad-host-network
+  kind: Pod
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-host-network
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-host-network
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-host-network
+  kind: Pod
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-host-network
+  kind: Pod
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-host-network
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-host-network-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-host-network-deploy
+  kind: Deployment
+  result: fail
+- policy: require-image-digest
+  resources:
+  - bad-host-network-deploy
+  kind: Deployment
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-host-network-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-host-network-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-host-network-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-host-network-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-host-network-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-root-user
+  kind: Pod
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-root-user
+  kind: Pod
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-root-user
+  kind: Pod
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-root-user
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-root-user
+  kind: Pod
+  result: fail
+- policy: require-security-context
+  resources:
+  - bad-root-user
+  kind: Pod
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-root-user
+  kind: Pod
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-root-user
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-root-user-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-root-user-deploy
+  kind: Deployment
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-root-user-deploy
+  kind: Deployment
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-root-user-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-root-user-deploy
+  kind: Deployment
+  result: fail
+- policy: require-security-context
+  resources:
+  - bad-root-user-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-root-user-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-root-user-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-capabilities
+  kind: Pod
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-capabilities
+  kind: Pod
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-capabilities
+  kind: Pod
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-capabilities
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-capabilities
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-capabilities
+  kind: Pod
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-capabilities
+  kind: Pod
+  result: fail
+- policy: restrict-image-registries
+  resources:
+  - bad-capabilities
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-capabilities-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-capabilities-deploy
+  kind: Deployment
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-capabilities-deploy
+  kind: Deployment
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-capabilities-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-capabilities-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-capabilities-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-capabilities-deploy
+  kind: Deployment
+  result: fail
+- policy: restrict-image-registries
+  resources:
+  - bad-capabilities-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-no-drop-all
+  kind: Pod
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-no-drop-all
+  kind: Pod
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-no-drop-all
+  kind: Pod
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-no-drop-all
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-no-drop-all
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-no-drop-all
+  kind: Pod
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-no-drop-all
+  kind: Pod
+  result: fail
+- policy: restrict-image-registries
+  resources:
+  - bad-no-drop-all
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-no-drop-all-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-no-drop-all-deploy
+  kind: Deployment
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-no-drop-all-deploy
+  kind: Deployment
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-no-drop-all-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-no-drop-all-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-no-drop-all-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-no-drop-all-deploy
+  kind: Deployment
+  result: fail
+- policy: restrict-image-registries
+  resources:
+  - bad-no-drop-all-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-no-limits
+  kind: Pod
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-no-limits
+  kind: Pod
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-no-limits
+  kind: Pod
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-no-limits
+  kind: Pod
+  result: fail
+- policy: require-run-as-non-root
+  resources:
+  - bad-no-limits
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-no-limits
+  kind: Pod
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-no-limits
+  kind: Pod
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-no-limits
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-no-limits-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-no-limits-deploy
+  kind: Deployment
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-no-limits-deploy
+  kind: Deployment
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-no-limits-deploy
+  kind: Deployment
+  result: fail
+- policy: require-run-as-non-root
+  resources:
+  - bad-no-limits-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-no-limits-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-no-limits-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-no-limits-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-registry
+  kind: Pod
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-registry
+  kind: Pod
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-registry
+  kind: Pod
+  result: fail
+- policy: require-requests-limits
+  resources:
+  - bad-registry
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-registry
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-registry
+  kind: Pod
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-registry
+  kind: Pod
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-registry
+  kind: Pod
+  result: fail
+- policy: disallow-latest-tag
+  resources:
+  - bad-registry-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-registry-deploy
+  kind: Deployment
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-registry-deploy
+  kind: Deployment
+  result: fail
+- policy: require-requests-limits
+  resources:
+  - bad-registry-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-registry-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-registry-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-registry-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-registry-deploy
+  kind: Deployment
+  result: fail
+- policy: disallow-latest-tag
+  resources:
+  - bad-latest-tag
+  kind: Pod
+  result: fail
+- policy: disallow-privileged-containers
+  resources:
+  - bad-latest-tag
+  kind: Pod
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-latest-tag
+  kind: Pod
+  result: fail
+- policy: require-requests-limits
+  resources:
+  - bad-latest-tag
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-latest-tag
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-latest-tag
+  kind: Pod
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-latest-tag
+  kind: Pod
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-latest-tag
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-latest-tag-deploy
+  kind: Deployment
+  result: fail
+- policy: disallow-privileged-containers
+  resources:
+  - bad-latest-tag-deploy
+  kind: Deployment
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-latest-tag-deploy
+  kind: Deployment
+  result: fail
+- policy: require-requests-limits
+  resources:
+  - bad-latest-tag-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-latest-tag-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-latest-tag-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-latest-tag-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-latest-tag-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-untagged
+  kind: Pod
+  result: fail
+- policy: disallow-privileged-containers
+  resources:
+  - bad-untagged
+  kind: Pod
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-untagged
+  kind: Pod
+  result: fail
+- policy: require-requests-limits
+  resources:
+  - bad-untagged
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-untagged
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-untagged
+  kind: Pod
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-untagged
+  kind: Pod
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-untagged
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-untagged-deploy
+  kind: Deployment
+  result: fail
+- policy: disallow-privileged-containers
+  resources:
+  - bad-untagged-deploy
+  kind: Deployment
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-untagged-deploy
+  kind: Deployment
+  result: fail
+- policy: require-requests-limits
+  resources:
+  - bad-untagged-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-untagged-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-untagged-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-untagged-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-untagged-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-tag-not-digest
+  kind: Pod
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-tag-not-digest
+  kind: Pod
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-tag-not-digest
+  kind: Pod
+  result: fail
+- policy: require-requests-limits
+  resources:
+  - bad-tag-not-digest
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-tag-not-digest
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-tag-not-digest
+  kind: Pod
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-tag-not-digest
+  kind: Pod
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-tag-not-digest
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-tag-not-digest-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-tag-not-digest-deploy
+  kind: Deployment
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-tag-not-digest-deploy
+  kind: Deployment
+  result: fail
+- policy: require-requests-limits
+  resources:
+  - bad-tag-not-digest-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-tag-not-digest-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-tag-not-digest-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-capabilities
+  resources:
+  - bad-tag-not-digest-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-tag-not-digest-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-writable-rootfs
+  kind: Pod
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-writable-rootfs
+  kind: Pod
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-writable-rootfs
+  kind: Pod
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-writable-rootfs
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-writable-rootfs
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-writable-rootfs
+  kind: Pod
+  result: fail
+- policy: restrict-capabilities
+  resources:
+  - bad-writable-rootfs
+  kind: Pod
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-writable-rootfs
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-writable-rootfs-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-writable-rootfs-deploy
+  kind: Deployment
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-writable-rootfs-deploy
+  kind: Deployment
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-writable-rootfs-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-writable-rootfs-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-writable-rootfs-deploy
+  kind: Deployment
+  result: fail
+- policy: restrict-capabilities
+  resources:
+  - bad-writable-rootfs-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-writable-rootfs-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-priv-escalation
+  kind: Pod
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-priv-escalation
+  kind: Pod
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-priv-escalation
+  kind: Pod
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-priv-escalation
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-priv-escalation
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-priv-escalation
+  kind: Pod
+  result: fail
+- policy: restrict-capabilities
+  resources:
+  - bad-priv-escalation
+  kind: Pod
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-priv-escalation
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-priv-escalation-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-priv-escalation-deploy
+  kind: Deployment
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-priv-escalation-deploy
+  kind: Deployment
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-priv-escalation-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-priv-escalation-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-priv-escalation-deploy
+  kind: Deployment
+  result: fail
+- policy: restrict-capabilities
+  resources:
+  - bad-priv-escalation-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-priv-escalation-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-no-seccomp
+  kind: Pod
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-no-seccomp
+  kind: Pod
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-no-seccomp
+  kind: Pod
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-no-seccomp
+  kind: Pod
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-no-seccomp
+  kind: Pod
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-no-seccomp
+  kind: Pod
+  result: fail
+- policy: restrict-capabilities
+  resources:
+  - bad-no-seccomp
+  kind: Pod
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-no-seccomp
+  kind: Pod
+  result: pass
+- policy: disallow-latest-tag
+  resources:
+  - bad-no-seccomp-deploy
+  kind: Deployment
+  result: pass
+- policy: disallow-privileged-containers
+  resources:
+  - bad-no-seccomp-deploy
+  kind: Deployment
+  result: pass
+- policy: require-image-digest
+  resources:
+  - bad-no-seccomp-deploy
+  kind: Deployment
+  result: pass
+- policy: require-requests-limits
+  resources:
+  - bad-no-seccomp-deploy
+  kind: Deployment
+  result: pass
+- policy: require-run-as-non-root
+  resources:
+  - bad-no-seccomp-deploy
+  kind: Deployment
+  result: pass
+- policy: require-security-context
+  resources:
+  - bad-no-seccomp-deploy
+  kind: Deployment
+  result: fail
+- policy: restrict-capabilities
+  resources:
+  - bad-no-seccomp-deploy
+  kind: Deployment
+  result: pass
+- policy: restrict-image-registries
+  resources:
+  - bad-no-seccomp-deploy
+  kind: Deployment
+  result: pass

@@ -1,0 +1,14 @@
+# Applied on top of values.yaml when the Prometheus Operator CRDs exist:
+# exposes Argo CD's application health/sync metrics to Prometheus.
+controller:
+  metrics:
+    serviceMonitor:
+      enabled: true
+server:
+  metrics:
+    serviceMonitor:
+      enabled: true
+repoServer:
+  metrics:
+    serviceMonitor:
+      enabled: true

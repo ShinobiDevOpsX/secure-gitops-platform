@@ -1,0 +1,4 @@
+# Production state and the controls that guard it require owner review.
+/gitops/production/          @ShinobiDevOpsX
+/infrastructure/kyverno/     @ShinobiDevOpsX
+/.github/workflows/          @ShinobiDevOpsX

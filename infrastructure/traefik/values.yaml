@@ -1,0 +1,29 @@
+# Traefik ingress controller (chart traefik/traefik). ingress-nginx reached
+# end of life in March 2026, so Traefik is the cluster's Ingress implementation.
+deployment:
+  replicas: 1
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+  name: traefik
+service:
+  spec:
+    type: NodePort
+ports:
+  web:
+    nodePort: 30080      # mapped to 127.0.0.1:8080 by infrastructure/kind/cluster.yaml
+  websecure:
+    nodePort: 30443      # mapped to 127.0.0.1:8443
+nodeSelector:
+  ingress-ready: "true"
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { cpu: 500m, memory: 256Mi }
+log:
+  format: json
+accessLog:
+  format: json
+metrics:
+  prometheus:
+    serviceMonitor:
+      enabled: false     # enabled by `make monitoring` once the CRDs exist

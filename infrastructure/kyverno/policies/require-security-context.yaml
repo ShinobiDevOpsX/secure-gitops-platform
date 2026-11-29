@@ -1,0 +1,57 @@
+# Policy: require-security-context
+# Containers must disable privilege escalation, use a read-only root filesystem and run with the
+# RuntimeDefault or Localhost seccomp profile.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-security-context
+  annotations:
+    policies.kyverno.io/title: Require Hardened Security Context
+    policies.kyverno.io/category: Pod Security Restricted
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      Containers must disable privilege escalation, use a read-only root filesystem and run with the
+      RuntimeDefault or Localhost seccomp profile.
+spec:
+  validationActions: [Deny]
+  # Only namespaces that opt in are enforced, so platform components
+  # (kube-system, monitoring, ...) are governed separately.
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        securegitops.io/policy: enforced
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  # Generate equivalent rules for controllers so a bad Deployment is rejected
+  # at `kubectl apply` / Argo CD sync time instead of failing silently later
+  # when the ReplicaSet tries to create Pods.
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs, replicasets]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+  validations:
+    - expression: >-
+        variables.allContainers.all(c,
+          has(c.securityContext) && has(c.securityContext.allowPrivilegeEscalation)
+          && c.securityContext.allowPrivilegeEscalation == false)
+      message: "securityContext.allowPrivilegeEscalation must be false."
+    - expression: >-
+        variables.allContainers.all(c,
+          has(c.securityContext) && has(c.securityContext.readOnlyRootFilesystem)
+          && c.securityContext.readOnlyRootFilesystem == true)
+      message: "securityContext.readOnlyRootFilesystem must be true (mount an emptyDir for scratch space)."
+    - expression: >-
+        variables.allContainers.all(c,
+          (has(c.securityContext) && has(c.securityContext.seccompProfile))
+            ? c.securityContext.seccompProfile.type in ['RuntimeDefault', 'Localhost']
+            : (has(object.spec.securityContext) && has(object.spec.securityContext.seccompProfile)
+               && object.spec.securityContext.seccompProfile.type in ['RuntimeDefault', 'Localhost']))
+      message: "A RuntimeDefault or Localhost seccomp profile is required."

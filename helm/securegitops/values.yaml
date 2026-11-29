@@ -1,0 +1,154 @@
+# Default values are secure-by-default and environment-neutral.
+# Environment overrides live in gitops/<env>/values.yaml.
+
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+image:
+  repository: ghcr.io/shinobidevopsx/secure-gitops-platform
+  # Immutable reference. CI writes the sha256 digest here. When set it wins
+  # over `tag`. Rendering fails if neither is set or if tag is "latest".
+  digest: ""
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+app:
+  environment: dev          # one of: local, dev, production
+  logLevel: INFO
+  # Test-only switch used by the rollback runbook (none|readiness|startup).
+  faultInjection: none
+  # Extra non-secret settings rendered into the ConfigMap (APP_ prefix added).
+  extraConfig: {}
+
+database:
+  host: ""                  # defaults to the in-chart PostgreSQL service
+  port: 5432
+  name: securegitops
+  user: securegitops
+  # Secret holding the DB password under `passwordKey`. Never created by this
+  # chart from a values literal: it is supplied by External Secrets in real
+  # clusters or by scripts/create-secrets.sh locally.
+  existingSecret: securegitops-db
+  passwordKey: password
+
+# Optional single-instance PostgreSQL for dev/demo. Production should point
+# `database.host` at a managed database (RDS, Cloud SQL, CloudNativePG...).
+postgresql:
+  enabled: true
+  image:
+    repository: docker.io/library/postgres
+    tag: "17-alpine"
+    digest: "sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
+  storage:
+    size: 1Gi
+    storageClassName: ""
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  # The API never talks to the Kubernetes API.
+  automountToken: false
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  privileged: false
+  capabilities:
+    drop: ["ALL"]
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8000
+
+ingress:
+  enabled: false
+  className: traefik
+  annotations: {}
+  hosts:
+    - host: api.localtest.me
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  requests: { cpu: 50m, memory: 96Mi }
+  limits: { cpu: 500m, memory: 256Mi }
+
+probes:
+  startup:
+    httpGet: { path: /health/live, port: http }
+    periodSeconds: 2
+    failureThreshold: 30
+  liveness:
+    httpGet: { path: /health/live, port: http }
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  readiness:
+    httpGet: { path: /health/ready, port: http }
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+# A rollout that cannot make progress within this window is marked
+# ProgressDeadlineExceeded, which Argo CD reports as Degraded.
+progressDeadlineSeconds: 120
+revisionHistoryLimit: 5
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 0       # never drop below desired capacity during a rollout
+    maxSurge: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+  # Namespaces allowed to reach the API (ingress controller, Prometheus).
+  ingressNamespaces: [traefik, monitoring]
+
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  labels: {}
+
+prometheusRule:
+  enabled: false
+  labels: {}
+
+topologySpreadConstraints:
+  enabled: true
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

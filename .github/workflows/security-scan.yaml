@@ -1,0 +1,97 @@
+# Stage 2: security validation. Every scanner is blocking: a finding fails
+# the job (there are no `|| true` escapes). Accepted risks are recorded in
+# .checkov.yaml / .trivyignore.yaml with a justification, not silenced here.
+name: Security scan
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1" # weekly: catch new CVEs in unchanged code
+
+permissions: {}
+
+jobs:
+  secrets:
+    name: Secret detection (Gitleaks)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # scan the full history, not just the last commit
+          persist-credentials: false
+      - uses: ./.github/actions/setup-tools
+        with:
+          tools: gitleaks
+      - name: Gitleaks (full git history)
+        run: gitleaks git --redact --no-banner --report-format sarif --report-path gitleaks.sarif .
+      - name: Upload SARIF
+        if: always() && hashFiles('gitleaks.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: gitleaks.sarif
+          category: gitleaks
+
+  dependencies:
+    name: Dependency vulnerabilities (Trivy fs + pip-audit)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-tools
+        with:
+          tools: trivy
+      - name: Trivy filesystem scan (SARIF for code scanning)
+        run: >-
+          trivy fs --quiet --scanners vuln,secret --format sarif --output trivy-fs.sarif .
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+      - name: Trivy gate (fixable HIGH/CRITICAL fails the build)
+        run: >-
+          trivy fs --quiet --scanners vuln,secret --severity HIGH,CRITICAL
+          --ignore-unfixed --exit-code 1 .
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: pip-audit (PyPI advisory database)
+        run: |
+          pip install --require-hashes -r application/requirements-dev.txt
+          pip-audit --strict --require-hashes --disable-pip -r application/requirements.txt
+
+  iac:
+    name: IaC security (Checkov)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-tools
+        with:
+          tools: helm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Checkov (hash-verified)
+        run: pip install --require-hashes -r .github/tools-requirements.txt
+      - name: Checkov (Dockerfile, rendered Helm, Kubernetes, GitHub Actions)
+        run: make checkov CHECKOV_ARGS="--output cli --output sarif --output-file-path console,checkov.sarif"
+      - name: Upload SARIF
+        if: always() && hashFiles('checkov.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: checkov.sarif
+          category: checkov

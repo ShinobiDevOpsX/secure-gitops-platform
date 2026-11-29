@@ -1,0 +1,46 @@
+# Policy: disallow-latest-tag
+# Images must carry an explicit tag or a digest, and the mutable latest tag is never allowed.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-latest-tag
+  annotations:
+    policies.kyverno.io/title: Disallow latest Tag and Untagged Images
+    policies.kyverno.io/category: Supply Chain
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      Images must carry an explicit tag or a digest, and the mutable latest tag is never allowed.
+spec:
+  validationActions: [Deny]
+  # Only namespaces that opt in are enforced, so platform components
+  # (kube-system, monitoring, ...) are governed separately.
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        securegitops.io/policy: enforced
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  # Generate equivalent rules for controllers so a bad Deployment is rejected
+  # at `kubectl apply` / Argo CD sync time instead of failing silently later
+  # when the ReplicaSet tries to create Pods.
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs, replicasets]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+    # The final path segment of the image reference ("name:tag@digest").
+    - name: imageRefs
+      expression: >-
+        variables.allContainers.map(c, c.image.substring(c.image.lastIndexOf('/') + 1))
+  validations:
+    - expression: "variables.imageRefs.all(r, r.contains(':') || r.contains('@'))"
+      message: "An explicit image tag or digest is required (implicit :latest is not allowed)."
+    - expression: "variables.imageRefs.all(r, !r.split('@')[0].endsWith(':latest'))"
+      message: "The ':latest' tag is not allowed; use an immutable version or digest."

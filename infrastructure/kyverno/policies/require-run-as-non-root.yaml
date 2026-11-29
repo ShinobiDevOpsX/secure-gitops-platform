@@ -1,0 +1,53 @@
+# Policy: require-run-as-non-root
+# Containers must run as a non-root user, set via runAsNonRoot at pod or container level, and must
+# never set runAsUser to 0.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-run-as-non-root
+  annotations:
+    policies.kyverno.io/title: Require runAsNonRoot
+    policies.kyverno.io/category: Pod Security Restricted
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Containers must run as a non-root user, set via runAsNonRoot at pod or container level, and
+      must never set runAsUser to 0.
+spec:
+  validationActions: [Deny]
+  # Only namespaces that opt in are enforced, so platform components
+  # (kube-system, monitoring, ...) are governed separately.
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        securegitops.io/policy: enforced
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  # Generate equivalent rules for controllers so a bad Deployment is rejected
+  # at `kubectl apply` / Argo CD sync time instead of failing silently later
+  # when the ReplicaSet tries to create Pods.
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs, replicasets]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+  validations:
+    - expression: >-
+        variables.allContainers.all(c,
+          (has(c.securityContext) && has(c.securityContext.runAsNonRoot))
+            ? c.securityContext.runAsNonRoot == true
+            : (has(object.spec.securityContext) && has(object.spec.securityContext.runAsNonRoot)
+               && object.spec.securityContext.runAsNonRoot == true))
+      message: "runAsNonRoot must be true at the pod level or on every container."
+    - expression: >-
+        !(has(object.spec.securityContext) && has(object.spec.securityContext.runAsUser)
+          && object.spec.securityContext.runAsUser == 0) &&
+        variables.allContainers.all(c,
+          !(has(c.securityContext) && has(c.securityContext.runAsUser) && c.securityContext.runAsUser == 0))
+      message: "runAsUser must not be 0 (root)."

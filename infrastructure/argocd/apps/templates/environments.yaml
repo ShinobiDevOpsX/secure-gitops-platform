@@ -1,0 +1,45 @@
+{{- range .Values.environments }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: securegitops-{{ .name }}
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    # Deleting the Application removes its resources (no orphaned workloads).
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: securegitops
+  # Chart and environment values come from the same commit, so one Git SHA
+  # fully describes what runs in the environment.
+  sources:
+    - repoURL: {{ $.Values.repoURL }}
+      targetRevision: {{ $.Values.targetRevision }}
+      path: helm/securegitops
+      helm:
+        releaseName: securegitops
+        valueFiles:
+          - $values/gitops/{{ .name }}/values.yaml
+    - repoURL: {{ $.Values.repoURL }}
+      targetRevision: {{ $.Values.targetRevision }}
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .namespace }}
+  revisionHistoryLimit: 20
+  syncPolicy:
+    automated:
+      prune: {{ .prune }}
+      selfHeal: true
+    syncOptions:
+      - PruneLast=true
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 2m
+{{- end }}

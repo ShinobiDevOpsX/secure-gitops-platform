@@ -1,0 +1,23 @@
+# Workload namespaces. Labels drive two independent admission layers:
+#   * Pod Security Admission (built into Kubernetes): "restricted" profile
+#   * Kyverno: securegitops.io/policy=enforced opts the namespace into the
+#     platform policy set; tier=production additionally requires digests.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: securegitops-dev
+  labels:
+    securegitops.io/policy: enforced
+    securegitops.io/tier: dev
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: securegitops-prod
+  labels:
+    securegitops.io/policy: enforced
+    securegitops.io/tier: production
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

@@ -1,0 +1,24 @@
+extends: default
+ignore: |
+  helm/securegitops/templates/
+  infrastructure/argocd/apps/templates/
+  .tools/
+  .local/
+  application/.venv/
+rules:
+  line-length:
+    max: 140
+    level: warning
+  document-start: disable
+  truthy:
+    allowed-values: ["true", "false", "on"]
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: disable
+  braces:
+    max-spaces-inside: 1
+  brackets:
+    max-spaces-inside: 1
+  indentation:
+    indent-sequences: consistent

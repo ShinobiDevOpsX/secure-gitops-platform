@@ -1,0 +1,29 @@
+# Development environment: tracks every successful build of `main`.
+#
+# The image block is written by automation only:
+#   * GitHub: .github/workflows/gitops-update.yaml (after build, scan, sign)
+#   * Local:  scripts/local-ci.sh
+# Both use scripts/update-image.sh, which edits the two marked lines below.
+image:
+  repository: ghcr.io/shinobidevopsx/secure-gitops-platform # x-gitops:image-repository
+  digest: "" # x-gitops:image-digest
+
+replicaCount: 2
+
+app:
+  environment: dev
+  logLevel: DEBUG
+  faultInjection: none
+
+ingress:
+  enabled: true
+  hosts:
+    - host: api.dev.localtest.me
+      paths:
+        - path: /
+          pathType: Prefix
+
+serviceMonitor:
+  enabled: true
+prometheusRule:
+  enabled: true

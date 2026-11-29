@@ -1,0 +1,50 @@
+# Policy: restrict-capabilities
+# Every container must drop ALL Linux capabilities and may add back only NET_BIND_SERVICE.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-capabilities
+  annotations:
+    policies.kyverno.io/title: Drop All Capabilities
+    policies.kyverno.io/category: Pod Security Restricted
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Every container must drop ALL Linux capabilities and may add back only NET_BIND_SERVICE.
+spec:
+  validationActions: [Deny]
+  # Only namespaces that opt in are enforced, so platform components
+  # (kube-system, monitoring, ...) are governed separately.
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        securegitops.io/policy: enforced
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  # Generate equivalent rules for controllers so a bad Deployment is rejected
+  # at `kubectl apply` / Argo CD sync time instead of failing silently later
+  # when the ReplicaSet tries to create Pods.
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs, replicasets]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+  validations:
+    - expression: >-
+        variables.allContainers.all(c,
+          has(c.securityContext) && has(c.securityContext.capabilities)
+          && has(c.securityContext.capabilities.drop)
+          && c.securityContext.capabilities.drop.exists(d, d == 'ALL'))
+      message: "Containers must drop ALL capabilities (securityContext.capabilities.drop: [ALL])."
+    - expression: >-
+        variables.allContainers.all(c,
+          !has(c.securityContext) || !has(c.securityContext.capabilities)
+          || !has(c.securityContext.capabilities.add)
+          || c.securityContext.capabilities.add.all(a, a == 'NET_BIND_SERVICE'))
+      message: "Only NET_BIND_SERVICE may be added back to a container's capabilities."

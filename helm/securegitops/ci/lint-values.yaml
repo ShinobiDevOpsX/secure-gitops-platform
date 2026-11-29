@@ -1,0 +1,11 @@
+# Values used by `make helm-lint` / CI to render every optional template.
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+ingress:
+  enabled: true
+autoscaling:
+  enabled: true
+serviceMonitor:
+  enabled: true
+prometheusRule:
+  enabled: true

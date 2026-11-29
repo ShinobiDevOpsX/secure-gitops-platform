@@ -1,0 +1,4 @@
+# Python-based platform tools used by `make security-scan` / `make validate`.
+# Compiled with hashes into tools-requirements.txt by: make lock
+checkov==3.4.11
+yamllint==1.38.0

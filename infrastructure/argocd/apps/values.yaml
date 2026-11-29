@@ -1,0 +1,19 @@
+# Git source for every child Application. The local bootstrap overrides these
+# to point at the in-cluster Git server instead of GitHub.
+repoURL: https://github.com/ShinobiDevOpsX/secure-gitops-platform.git
+targetRevision: main
+
+# Kustomize path of the Kyverno policy set (overlays/local adds the local
+# registry to the allow-list).
+policyPath: infrastructure/kyverno/policies
+
+environments:
+  - name: dev
+    namespace: securegitops-dev
+    # Dev converges fully automatically, including deletions.
+    prune: true
+  - name: production
+    namespace: securegitops-prod
+    # Production self-heals drift but never deletes resources automatically:
+    # a removal must be synced deliberately after review.
+    prune: false

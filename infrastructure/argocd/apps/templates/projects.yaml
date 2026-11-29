@@ -1,0 +1,44 @@
+# Platform project: cluster-scoped building blocks (namespaces, policies).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  description: Cluster-scoped platform configuration
+  sourceRepos: [{{ .Values.repoURL | quote }}]
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+    - group: policies.kyverno.io
+      kind: ValidatingPolicy
+    - group: policies.kyverno.io
+      kind: ImageValidatingPolicy
+---
+# Workload project: may only deploy namespaced resources into the two
+# application namespaces. A compromised chart cannot create ClusterRoles,
+# webhooks or anything outside these namespaces.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: securegitops
+  namespace: argocd
+spec:
+  description: SecureGitOps API environments
+  sourceRepos: [{{ .Values.repoURL | quote }}]
+  destinations:
+    {{- range .Values.environments }}
+    - server: https://kubernetes.default.svc
+      namespace: {{ .namespace }}
+    {{- end }}
+  clusterResourceWhitelist: []
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange
+  orphanedResources:
+    warn: true

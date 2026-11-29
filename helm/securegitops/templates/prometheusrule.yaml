@@ -1,0 +1,62 @@
+{{- if .Values.prometheusRule.enabled }}
+{{- $ns := .Release.Namespace }}
+{{- $svc := include "securegitops.fullname" . }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $svc }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "securegitops.labels" . | nindent 4 }}
+    {{- with .Values.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: securegitops.{{ $ns }}.rules
+      rules:
+        - alert: SecureGitOpsHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{namespace="{{ $ns }}",service="{{ $svc }}",status=~"5.."}[5m]))
+              / clamp_min(sum(rate(http_requests_total{namespace="{{ $ns }}",service="{{ $svc }}"}[5m])), 1e-9) > 0.05
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: "{{ $ns }}: more than 5% of API requests are failing"
+            runbook_url: https://github.com/ShinobiDevOpsX/secure-gitops-platform/blob/main/docs/troubleshooting.md#high-error-rate
+        - alert: SecureGitOpsHighLatencyP95
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="{{ $ns }}",service="{{ $svc }}"}[5m]))) > 0.5
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ $ns }}: API p95 latency above 500ms"
+        - alert: SecureGitOpsDatabaseDown
+          expr: max(app_database_up{namespace="{{ $ns }}",service="{{ $svc }}"}) == 0
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "{{ $ns }}: API cannot reach PostgreSQL"
+            runbook_url: https://github.com/ShinobiDevOpsX/secure-gitops-platform/blob/main/docs/troubleshooting.md#database-unreachable
+        - alert: SecureGitOpsPodsNotReady
+          expr: |
+            kube_deployment_status_replicas_available{namespace="{{ $ns }}",deployment="{{ $svc }}"}
+              < kube_deployment_spec_replicas{namespace="{{ $ns }}",deployment="{{ $svc }}"}
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ $ns }}: deployment has unavailable replicas"
+        - alert: SecureGitOpsRolloutStuck
+          expr: |
+            kube_deployment_status_condition{namespace="{{ $ns }}",deployment="{{ $svc }}",condition="Progressing",status="false"} == 1
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: "{{ $ns }}: rollout exceeded its progress deadline (candidate for rollback)"
+            runbook_url: https://github.com/ShinobiDevOpsX/secure-gitops-platform/blob/main/docs/rollback.md
+        - alert: SecureGitOpsContainerRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="{{ $ns }}",container="api"}[10m]) > 3
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ $ns }}: API container restarted more than 3 times in 10 minutes"
+{{- end }}

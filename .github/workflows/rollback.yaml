@@ -1,0 +1,53 @@
+# Controlled rollback by `git revert` of the last change to an environment.
+# History is preserved (no force-push), and the revert itself is a reviewed,
+# auditable commit that Argo CD applies like any other change.
+#
+# The `production` GitHub Environment should have required reviewers, which
+# turns this job into a two-person action for production.
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to roll back
+        type: choice
+        options: [dev, production]
+        required: true
+      reason:
+        description: Incident / reason (recorded in the commit)
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: gitops-update-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Revert the last change to the environment
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          file="gitops/${ENVIRONMENT}/values.yaml"
+          bad=$(git log -1 --format=%H -- "${file}")
+          echo "Reverting: $(git log -1 --format='%h %s' "${bad}")" | tee -a "${GITHUB_STEP_SUMMARY}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git revert --no-edit "${bad}"
+          git commit --amend -q -m "rollback(${ENVIRONMENT}): revert ${bad::12}" \
+            -m "Reason: ${REASON}" -m "Requested by: ${GITHUB_ACTOR}"
+          git push -q origin HEAD:main
