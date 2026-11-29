@@ -4,6 +4,10 @@ kind: AppProject
 metadata:
   name: platform
   namespace: argocd
+  annotations:
+    # Projects must exist before any Application that references them
+    # (Applications in waves -2/-1 would otherwise fail with InvalidSpecError).
+    argocd.argoproj.io/sync-wave: "-10"
 spec:
   description: Cluster-scoped platform configuration
   sourceRepos: [{{ .Values.repoURL | quote }}]
@@ -26,6 +30,8 @@ kind: AppProject
 metadata:
   name: securegitops
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
 spec:
   description: SecureGitOps API environments
   sourceRepos: [{{ .Values.repoURL | quote }}]
