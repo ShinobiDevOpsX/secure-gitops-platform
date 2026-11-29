@@ -40,6 +40,8 @@ local_git_setup() {
   declare -A deployed=()
   if git clone --quiet --depth 1 "${remote}" "${work}/prev" 2>/dev/null; then
     for env in dev production; do
+      # An empty repository (first bootstrap) has no values files yet.
+      [[ -f "${work}/prev/gitops/${env}/values.yaml" ]] || continue
       deployed[${env}]="$(sed -nE 's/^\s*repository: (\S+) # x-gitops:image-repository$/\1/p' "${work}/prev/gitops/${env}/values.yaml") $(
         sed -nE 's/^\s*digest: "(sha256:[a-f0-9]{64})" # x-gitops:image-digest$/\1/p' "${work}/prev/gitops/${env}/values.yaml")"
     done
