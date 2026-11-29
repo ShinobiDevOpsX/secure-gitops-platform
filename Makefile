@@ -145,7 +145,7 @@ sbom: build ## SBOM of the local image (SPDX JSON in .local/)
 	@echo "SBOM written to .local/sbom.spdx.json"
 
 ##@ Local platform (kind)
-.PHONY: cluster addons monitoring secrets gitops ci-local deploy promote rollback status destroy clean
+.PHONY: cluster addons monitoring secrets gitops ci-local deploy promote rollback break policy-demo status destroy clean
 cluster: ## Create kind cluster + local registry + local Git server
 	./scripts/cluster-up.sh
 
@@ -171,6 +171,12 @@ promote: ## Promote the image running in dev to production (guarded)
 
 rollback: ## Roll back an environment via git revert: make rollback ENV=dev [FORCE=1]
 	./scripts/rollback.sh $(or $(ENV),dev) $(if $(FORCE),--force,)
+
+break: ## Ship a deliberately broken release: make break ENV=dev MODE=readiness|startup
+	./scripts/fault-inject.sh $(or $(ENV),dev) $(or $(MODE),readiness)
+
+policy-demo: ## Live admission test: valid and invalid workloads against the running cluster
+	./scripts/policy-demo.sh
 
 status: ## Show URLs, credentials and Argo CD application state
 	./scripts/status.sh

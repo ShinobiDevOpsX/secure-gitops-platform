@@ -800,7 +800,7 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "{namespace=\"$namespace\", container=\"api\"} | json | line_format \"{{.level}} {{.message}} {{if .path}}{{.method}} {{.path}} {{.status}} {{.duration_ms}}ms{{end}}\""
+     "expr": "{namespace=\"$namespace\", container=\"api\"} | json | line_format \"{{.message}} {{if .path}}{{.method}} {{.path}} {{.status}} {{.duration_ms}}ms{{end}}\""
     }
    ],
    "options": {
