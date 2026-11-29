@@ -30,9 +30,9 @@ Test date: 2026-11-29.
 | 16 | Signing | 🟡 | local: Cosign key-pair sign, attest and verify; wrong key rejected. Keyless OIDC signing runs only on GitHub |
 | 17 | GitOps synchronization | ✅ | local CI commits digest, then Argo CD Synced + Healthy; production via guarded promotion |
 | 18 | Application health checks | ✅ | live, ready (DB + schema), aggregated health; probes drive rollout gating |
-| 19 | Rollback | ✅ | two fault-injection drills (not-Ready and CrashLoop); guard refused healthy env; recovery in 7 s; 495/495 requests OK |
+| 19 | Rollback | ✅ | fault-injection drills (not-Ready ×4, CrashLoop ×1) on two clusters; guard refused healthy and not-yet-failed envs; recovery in 7 s; 495/495 and 583/583 requests OK |
 | 20 | Observability | ✅ | Prometheus scraping app (dev+prod) and Argo CD; 12 rules loaded; alert fired in drill; Loki holds JSON logs with `level`; 2 dashboards provisioned |
-| 21 | `make` targets | ✅ | every target in `make help` executed; full `make destroy && make deploy` from scratch succeeded |
+| 21 | `make` targets | ✅ | every target in `make help` executed; `make destroy && make deploy` from scratch run 5 times until clean (bugs found are listed below) |
 | 22 | In-cluster signature verification | ⬜ | not implemented (roadmap); see [security.md](security.md#limitations-and-trade-offs-honest-list) |
 
 ## Details
@@ -101,7 +101,21 @@ environment) was executed from nothing:
 | 3 | **exit 0** (488 s); dev Healthy | `kyverno-policies` and `platform-namespaces` stuck `Unknown` |
 | 4 | **exit 0** (467 s); same two apps `Unknown` | root cause: `InvalidSpecError`, Applications in sync waves -2/-1 were created before their AppProject (wave 0) → AppProjects moved to wave -10 |
 
-<!-- RUN4 -->
+| 5 | **exit 0** (476 s); **all 5 Applications Synced + Healthy** (production pending its first promotion, by design) | none: clean end-to-end run |
+
+After run 5, on that fresh cluster: `make promote` (production Synced +
+Healthy), `make policy-demo` (28/28), and a repeat rollback drill
+([evidence/rollback-test-fresh-cluster.log](evidence/rollback-test-fresh-cluster.log)):
+Degraded after 124 s, `SecureGitOpsRolloutStuck` firing, rollback to Healthy,
+**583/583** user requests OK. That drill also exposed and fixed two more
+issues:
+
+- the rollback guard accepted a *Progressing* environment; it now acts only
+  on **Degraded** (or `FORCE=1`). Re-tested: refused while the bad release
+  had not yet failed, executed once it was Degraded;
+- right after a rollout the HPA has no metrics for new pods, so Argo CD
+  briefly reports Degraded; the health wait now requires Degraded to persist
+  for 90 s.
 
 ### GitOps, promotion and policy (live)
 
@@ -144,6 +158,9 @@ log [evidence/rollback-test.log](evidence/rollback-test.log).
 | Local force-push dropped deployed digests | redeploy | bootstrap carries deployed image refs forward |
 | Empty Git server, air-gapped workload images, root-app race | fresh `make deploy` runs | see table above |
 | Cosign v3 rejects `--tlog-upload=false` | local CI | offline signing config |
+| Rollback guard allowed a Progressing (not yet failed) release | fresh-cluster drill | guard requires Degraded |
+| Health wait failed on transient HPA warm-up Degraded | fresh-cluster promotion | 90 s Degraded grace period |
+| Screenshot script ran with empty credentials (login pages) | review of captured images | script now refuses to run without credentials; images re-captured and checked |
 
 ## GitHub Actions
 

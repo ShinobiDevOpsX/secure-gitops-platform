@@ -210,7 +210,7 @@ The observability stack is installed independently with `make monitoring`.
 Detection is automatic; execution is a deliberate, guarded `git revert`.
 
 ```bash
-make rollback ENV=dev          # refuses if the environment is Healthy
+make rollback ENV=dev          # acts only if the environment is Degraded
 ```
 
 Tested locally with a deliberately broken release: Argo CD reported

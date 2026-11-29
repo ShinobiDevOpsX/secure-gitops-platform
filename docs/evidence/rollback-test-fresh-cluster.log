@@ -1,0 +1,28 @@
+### Fresh-cluster drill: ship broken release 18:48:33
+[1;32m==>[0m pushed broken release a6dcb1e to dev; watch: make status
+Argo CD Degraded after 124s (18:50:38)
+Alerts at 18:51:53:
+  SecureGitOpsRolloutStuck namespace=securegitops-dev firing
+### Rollback 18:53:25
+[1;32m==>[0m securegitops-dev health: Degraded
+[1;32m==>[0m reverting a6dcb1e release(dev): enable experimental config (fault injection: readiness)
+[1;32m==>[0m waiting for securegitops-dev to be Synced+Healthy at 787bd70 (timeout 300s)
+[1;32m==>[0m securegitops-dev: Synced, Healthy @ 787bd70
+Availability: total=583 ok_200=583 non_200=0
+### Second drill for alert capture 18:53:46
+[1;32m==>[0m pushed broken release 6127543 to dev; watch: make status
+RolloutStuck firing after 0s
+[1;32m==>[0m securegitops-dev health: Progressing
+[1;32m==>[0m reverting 6127543 release(dev): enable experimental config (fault injection: readiness)
+[1;32m==>[0m waiting for securegitops-dev to be Synced+Healthy at 5148735 (timeout 300s)
+[1;32m==>[0m securegitops-dev: Synced, Healthy @ 5148735
+### Guard test on a Progressing release 18:55:17
+[1;32m==>[0m pushed broken release b6b8d09 to dev; watch: make status
+health now: Healthy
+[1;32m==>[0m securegitops-dev health: Healthy
+[1;31m[error][0m securegitops-dev is Healthy; refusing to roll back a healthy release (use --force to override)
+Degraded after 124s more
+[1;32m==>[0m securegitops-dev health: Degraded
+[1;32m==>[0m reverting b6b8d09 release(dev): enable experimental config (fault injection: readiness)
+[1;32m==>[0m waiting for securegitops-dev to be Synced+Healthy at 3dbee9b (timeout 300s)
+[1;32m==>[0m securegitops-dev: Synced, Healthy @ 3dbee9b

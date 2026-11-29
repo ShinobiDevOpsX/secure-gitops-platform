@@ -48,9 +48,10 @@ make rollback ENV=dev            # or ENV=production
 
 `scripts/rollback.sh`:
 
-1. Reads the Application's health from Argo CD and **refuses to act if it
-   is Healthy** (override: `make rollback ENV=dev FORCE=1`), so a healthy
-   release is never rolled back by mistake.
+1. Reads the Application's health from Argo CD and **acts only if it is
+   Degraded** (override: `make rollback ENV=dev FORCE=1`). A Healthy release
+   is never rolled back, and neither is one that is still Progressing: it
+   has not failed yet.
 2. Finds the most recent commit that changed `gitops/<env>/values.yaml`.
 3. Creates a `git revert` commit that records the reason and the health
    state, and pushes it. History is preserved; nothing is force-pushed.
