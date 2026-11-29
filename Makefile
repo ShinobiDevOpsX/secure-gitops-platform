@@ -46,8 +46,12 @@ lock: ## Re-resolve and hash-lock all Python dependencies (requires uv)
 	cd application && uv pip compile requirements-dev.in --generate-hashes --python-version 3.13 --python-platform linux --no-header -q -o requirements-dev.txt
 	uv pip compile .github/tools-requirements.in --generate-hashes --python-version 3.13 --python-platform linux --no-header -q -o .github/tools-requirements.txt
 
-env: ## Generate .env with a random local database password (git-ignored)
-	@[[ -f .env ]] && echo ".env exists (kept)" || { printf 'POSTGRES_PASSWORD=%s\n' "$$(openssl rand -hex 24)" > .env; chmod 600 .env; echo ".env created"; }
+env: ## Generate a random local database password in .local/secrets/ (git-ignored)
+	@mkdir -p .local/secrets && chmod 700 .local/secrets
+	@# 0644 inside a 0700 directory: readable by the container's non-root user
+	@# through the bind mount, not by other users on the host.
+	@f=.local/secrets/db_password; [[ -s $$f ]] && echo "$$f exists (kept)" || \
+	  { openssl rand -hex 24 > $$f; chmod 644 $$f; echo "$$f created"; }
 
 ##@ Application
 .PHONY: lint test build up down
