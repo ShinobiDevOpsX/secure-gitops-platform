@@ -6,7 +6,7 @@
 # Both use scripts/update-image.sh, which edits the two marked lines below.
 image:
   repository: ghcr.io/shinobidevopsx/secure-gitops-platform # x-gitops:image-repository
-  digest: "" # x-gitops:image-digest
+  digest: "sha256:a5a9fb4b0da70377dd66d53b0507ba81cd6598561134ad708867b21e35992976" # x-gitops:image-digest
 
 replicaCount: 2
 
