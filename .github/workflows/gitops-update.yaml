@@ -30,6 +30,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      packages: read
     steps:
       - name: Guard - only dev is updated automatically
         if: inputs.environment != 'dev'
@@ -44,6 +45,13 @@ jobs:
       - uses: ./.github/actions/setup-tools
         with:
           tools: cosign
+
+      - name: Log in to GHCR (read-only, to fetch signatures of a private package)
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Verify the image signature before deploying it
         env:

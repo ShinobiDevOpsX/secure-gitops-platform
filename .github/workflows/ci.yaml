@@ -107,6 +107,7 @@ jobs:
     uses: ./.github/workflows/gitops-update.yaml
     permissions:
       contents: write
+      packages: read
     with:
       environment: dev
       image: ${{ needs.build.outputs.image }}

@@ -7,7 +7,7 @@
 # GITOPS_MODE=github: Argo CD tracks the public GitHub repository directly.
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
-require git kubectl curl
+require git kubectl curl helm
 
 MODE="${GITOPS_MODE:-local}"
 GITHUB_URL="https://github.com/ShinobiDevOpsX/secure-gitops-platform.git"
@@ -75,6 +75,18 @@ case "${MODE}" in
     POLICY_PATH="infrastructure/kyverno/policies" ;;
   *) die "GITOPS_MODE must be local or github" ;;
 esac
+
+if [[ "${AIRGAP:-0}" == "1" ]]; then
+  # Preload third-party images the workloads use (e.g. the pinned PostgreSQL).
+  # The application image itself is rendered as a local-registry reference,
+  # which the preloader skips: CI pushes it there.
+  for env in dev production; do
+    helm template securegitops "${ROOT_DIR}/helm/securegitops" -f "${ROOT_DIR}/gitops/${env}/values.yaml" \
+      --set image.repository="${LOCAL_IMAGE_REPO}" \
+      --set image.digest="sha256:$(printf '0%.0s' {1..64})" >"${STATE_DIR}/rendered-workload-${env}.yaml"
+  done
+  "${ROOT_DIR}/scripts/preload-images.sh" "${STATE_DIR}"/rendered-workload-*.yaml
+fi
 
 # The root Application is the only object applied imperatively; it comes from
 # the committed manifest with the repository URL and policy path substituted.
