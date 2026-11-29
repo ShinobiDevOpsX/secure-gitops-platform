@@ -33,8 +33,8 @@ setup: ## Install the pinned toolchain (.tools/) and Python environments
 	./scripts/install-tools.sh
 	@command -v uv >/dev/null && UV=1 || UV=0; \
 	if [[ $$UV == 1 ]]; then \
-	  uv venv -q --python 3.13 $(VENV) && uv pip install -q --python $(VENV)/bin/python --require-hashes -r .github/tools-requirements.txt; \
-	  uv venv -q --python 3.13 $(APP_VENV) && uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r application/requirements-dev.txt; \
+	  uv venv -q --allow-existing --python 3.13 $(VENV) && uv pip install -q --python $(VENV)/bin/python --require-hashes -r .github/tools-requirements.txt; \
+	  uv venv -q --allow-existing --python 3.13 $(APP_VENV) && uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r application/requirements-dev.txt; \
 	else \
 	  $(PYTHON) -m venv $(VENV) && $(VENV)/bin/pip install -q --require-hashes -r .github/tools-requirements.txt; \
 	  $(PYTHON) -m venv $(APP_VENV) && $(APP_VENV)/bin/pip install -q --require-hashes -r application/requirements-dev.txt; \
@@ -61,7 +61,7 @@ lint: ## Ruff lint + format check + mypy (strict)
 test: ## Unit tests with coverage gate (85%)
 	cd application && $(APP_VENV)/bin/pytest
 
-build: ## Build the container image ($(IMAGE))
+build: ## Build the container image (securegitops-api:local)
 	docker buildx build --load $(DOCKER_BUILD_FLAGS) \
 	  --build-arg VERSION=local --build-arg GIT_SHA=$$(git rev-parse --short HEAD 2>/dev/null || echo local) \
 	  -t $(IMAGE) application
@@ -152,7 +152,7 @@ sbom: build ## SBOM of the local image (SPDX JSON in .local/)
 cluster: ## Create kind cluster + local registry + local Git server
 	./scripts/cluster-up.sh
 
-addons: ## Install Traefik, monitoring, Kyverno, Argo CD (Helm, pinned)
+addons: ## Install Traefik, metrics-server, monitoring, Kyverno, Argo CD (Helm, pinned)
 	./scripts/addons-up.sh
 
 monitoring: ## Install only the observability stack (Prometheus, Grafana, Loki, Alloy)
