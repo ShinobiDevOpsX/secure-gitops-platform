@@ -88,12 +88,12 @@ if [[ "${AIRGAP:-0}" == "1" ]]; then
   "${ROOT_DIR}/scripts/preload-images.sh" "${STATE_DIR}"/rendered-workload-*.yaml
 fi
 
-# The root Application is the only object applied imperatively; it comes from
-# the committed manifest with the repository URL and policy path substituted.
-sed -e "s|repoURL: ${GITHUB_URL}|repoURL: ${REPO_URL}|" "${ROOT_DIR}/infrastructure/argocd/root-app.yaml" |
+# The root Application is the only object applied imperatively. The repo URL
+# and policy path are merged in client-side (--local) so the object is
+# created once with its final spec; patching it after creation would let the
+# child AppProjects briefly reject the repository and cache that error.
+patch="$(printf '{"spec":{"source":{"repoURL":"%s","helm":{"valuesObject":{"repoURL":"%s","policyPath":"%s"}}}}}' \
+  "${REPO_URL}" "${REPO_URL}" "${POLICY_PATH}")"
+kc patch --local -f "${ROOT_DIR}/infrastructure/argocd/root-app.yaml" --type merge -p "${patch}" -o yaml |
   kc apply -f - >/dev/null
-kc -n argocd patch application platform --type merge -p "$(cat <<JSON
-{"spec":{"source":{"helm":{"valuesObject":{"repoURL":"${REPO_URL}","policyPath":"${POLICY_PATH}"}}}}}
-JSON
-)" >/dev/null
 log "Argo CD now reconciles from ${REPO_URL}"
