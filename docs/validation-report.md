@@ -17,7 +17,7 @@ Test date: 2026-11-29.
 | 3 | Docker build + hardening | ✅ | builds; runs as UID 10001; no pip in runtime; read-only FS (Compose) |
 | 4 | Docker Compose stack | ✅ | API + PostgreSQL healthy; CRUD verified; password via file secret |
 | 5 | GitHub Actions YAML | ✅ | actionlint (with ShellCheck on `run:` blocks): 0 findings |
-| 6 | GitHub Actions execution | 🟡 | see [GitHub Actions](#github-actions) below |
+| 6 | GitHub Actions execution | ✅ | first CI run on GitHub: **7/7 jobs passed** incl. GHCR push, keyless signing, GitOps commit ([details](#github-actions)) |
 | 7 | Helm lint | ✅ | `helm lint --strict`: app chart (all features + dev + production values), app-of-apps chart |
 | 8 | Kubernetes manifest validation | ✅ | kubeconform `-strict`, K8s 1.37 + CRD schemas: **71/71 valid** |
 | 9 | Kyverno policies (offline) | ✅ | `kyverno test`: **336/336** assertions; negative control produced exactly 2/2 expected failures |
@@ -27,7 +27,7 @@ Test date: 2026-11-29.
 | 13 | IaC scanning | ✅ | Checkov: **1,121 passed, 0 failed**, 9 skips (each justified in code) |
 | 14 | Image scanning | ✅ | Trivy gate blocked a real fixable HIGH (libzstd1); resolved via scoped, expiring exception (fix unpublished upstream) |
 | 15 | SBOM | ✅ | Syft SPDX JSON (109 packages); attested to the image with Cosign |
-| 16 | Signing | 🟡 | local: Cosign key-pair sign, attest and verify; wrong key rejected. Keyless OIDC signing runs only on GitHub |
+| 16 | Signing | ✅ | GitHub: keyless OIDC signature + identity-bound verify (CI run #1); local: key-pair sign/attest/verify, wrong key rejected |
 | 17 | GitOps synchronization | ✅ | local CI commits digest, then Argo CD Synced + Healthy; production via guarded promotion |
 | 18 | Application health checks | ✅ | live, ready (DB + schema), aggregated health; probes drive rollout gating |
 | 19 | Rollback | ✅ | fault-injection drills (not-Ready ×4, CrashLoop ×1) on two clusters; guard refused healthy and not-yet-failed envs; recovery in 7 s; 495/495 and 583/583 requests OK |
@@ -164,13 +164,35 @@ log [evidence/rollback-test.log](evidence/rollback-test.log).
 
 ## GitHub Actions
 
-<!-- GHA -->
+First run on GitHub after publishing:
+[CI run #1](https://github.com/ShinobiDevOpsX/secure-gitops-platform/actions/runs/46298688591)
+(push to `main`, commit `4f3231c`). **All 7 jobs succeeded on the first run:**
+
+| Job | Result |
+|---|---|
+| Lint & unit tests | ✅ |
+| Validate platform config | ✅ |
+| Security scans / Secret detection (Gitleaks) | ✅ |
+| Security scans / Dependency vulnerabilities (Trivy fs + pip-audit) | ✅ |
+| Security scans / IaC security (Checkov) | ✅ |
+| Build, scan, sign / Build, scan, SBOM, sign | ✅ image pushed to GHCR, keyless Cosign signature pushed and verified (identity `container-build.yaml@refs/heads/main`) |
+| GitOps update (dev) / Commit digest to gitops/dev | ✅ signature re-verified, then `github-actions[bot]` committed `deploy(dev): secure-gitops-platform@a5a9fb4b0da7` |
+
+- Published image: `ghcr.io/shinobidevopsx/secure-gitops-platform@sha256:a5a9fb4b0da70377dd66d53b0507ba81cd6598561134ad708867b21e35992976`;
+  anonymous pull of the manifest returns 200 (package is public).
+- Independent re-verification from the test sandbox was not possible
+  (its network blocks the Sigstore TUF CDN); verification evidence is the
+  two CI verification steps above.
+- Not yet executed on GitHub: `promote.yaml` (needs the *Allow GitHub
+  Actions to create pull requests* setting) and `rollback.yaml` (manual
+  dispatch). Their local equivalents were tested. No cluster tracks the
+  GitHub repository in this test; Argo CD tracked the local Git server.
 
 ## Not tested / limitations
 
-- **Keyless signing, GHCR push, SARIF upload, promotion PR, Rollback
-  workflow** only run on GitHub (OIDC, GHCR, GitHub API). Their local
-  equivalents were tested (`make ci-local`, `make promote`, `make rollback`).
+- **Promotion PR and Rollback workflow on GitHub** have not been run yet
+  (manual dispatch; promotion needs a repository setting). Their local
+  equivalents were tested (`make promote`, `make rollback`).
 - **In-cluster signature verification** (Kyverno `ImageValidatingPolicy`) is
   not implemented.
 - **Multi-node behaviour** (topology spread, PDB during node drain) was not

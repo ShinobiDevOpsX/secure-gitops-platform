@@ -112,9 +112,10 @@ If your DNS resolver blocks rebinding to `127.0.0.1`, add the hosts to
 4. **Branch protection on `main`:** require pull requests, CODEOWNERS
    review and the `CI` checks. Allow `github-actions[bot]` to bypass so the
    dev digest commit can land (or use a GitHub App token).
-5. **After the first successful build:** *Packages, then
-   secure-gitops-platform, then Package settings*: set visibility to **Public**
-   (or add an `imagePullSecret` to the chart values).
+5. **After the first successful build**, check the package visibility
+   (*Packages, then secure-gitops-platform*). For this public repository the
+   package inherited **public** visibility, so clusters pull it anonymously.
+   For a private repository, add an `imagePullSecret` to the chart values.
 
 No secrets need to be created: the pipeline uses `GITHUB_TOKEN` and OIDC only.
 

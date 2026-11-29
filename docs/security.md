@@ -127,7 +127,7 @@ a 64 Mi `emptyDir` for `/tmp`.
   `database.host`).
 - **Debian upgrades at build time** trade bit-for-bit build reproducibility
   for patch latency; the *artifact* is still immutable (digest).
-- **GHCR package visibility:** the first push creates a private package;
-  make it public (or add an `imagePullSecret`) so the cluster can pull it.
+- **GHCR package visibility** follows the repository (public here); a
+  private fork needs an `imagePullSecret` for the cluster to pull.
 - **Argo CD admin** uses the generated initial password locally; production
   should use SSO (Dex/OIDC) and disable the local admin.
