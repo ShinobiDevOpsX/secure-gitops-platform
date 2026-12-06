@@ -1,6 +1,6 @@
 # Direct runtime dependencies. The fully pinned, hash-locked set is generated
 # into requirements.txt with: make lock
-fastapi==0.165.0
+fastapi==0.165.1
 uvicorn==0.55.0
 pydantic-settings==2.16.3
 sqlalchemy==2.1.9
