@@ -11,7 +11,7 @@
 #    runAsNonRoot without guessing, and works with a read-only root filesystem.
 
 # ---------------------------------------------------------------- builder ----
-FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS builder
+FROM python:3.15-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS builder
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /build
 RUN python -m venv /opt/venv
@@ -25,7 +25,7 @@ RUN --mount=type=secret,id=ca_bundle,required=false \
  && /opt/venv/bin/pip uninstall -y pip
 
 # ---------------------------------------------------------------- runtime ----
-FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime
+FROM python:3.15-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS runtime
 
 ARG VERSION=0.0.0-dev
 ARG GIT_SHA=unknown
