@@ -30,7 +30,7 @@ jobs:
         run: gitleaks git --redact --no-banner --report-format sarif --report-path gitleaks.sarif .
       - name: Upload SARIF
         if: always() && hashFiles('gitleaks.sarif') != ''
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: gitleaks.sarif
           category: gitleaks
@@ -53,7 +53,7 @@ jobs:
           trivy fs --quiet --ignorefile .trivyignore.yaml --scanners vuln,secret --format sarif --output trivy-fs.sarif .
       - name: Upload SARIF
         if: always()
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
@@ -91,7 +91,7 @@ jobs:
         run: make checkov CHECKOV_ARGS="--output cli --output sarif --output-file-path console,checkov.sarif"
       - name: Upload SARIF
         if: always() && hashFiles('checkov.sarif') != ''
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: checkov.sarif
           category: checkov
